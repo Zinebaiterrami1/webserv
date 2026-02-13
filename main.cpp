@@ -33,13 +33,11 @@ int main(int argc, char **argv)
         return 1;
     }
 
-    std::cout << "Config file OK: " << configFile << std::endl;
-
     file.close();
 
     // 👉 ICI : appel du parser + lancement serveur
     // ServerConfig server = parseConfig(configFile);
-    // startServer(server);
-
+        // startServer(server);
+    while(getline())
     return 0;
 }
