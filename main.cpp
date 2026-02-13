@@ -33,11 +33,25 @@ int main(int argc, char **argv)
         return 1;
     }
 
+    std::string line;
+
+    while (std::getline(file, line))
+    {
+        // Supprimer espaces début/fin
+        size_t start = line.find_first_not_of(" \t");
+        size_t end = line.find_last_not_of(" \t");
+
+        if (start != std::string::npos && end != std::string::npos)
+            line = line.substr(start, end - start + 1);
+
+        // Ignorer lignes vides ou commentaires
+        if (line.empty() || line[0] == '#')
+            continue;
+
+        std::cout << "Ligne lue: " << line << std::endl;
+    }
+
     file.close();
 
-    // 👉 ICI : appel du parser + lancement serveur
-    // ServerConfig server = parseConfig(configFile);
-        // startServer(server);
-    while(getline())
     return 0;
 }
