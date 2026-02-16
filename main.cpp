@@ -44,7 +44,6 @@ int main(int argc, char **argv)
         if (start != std::string::npos && end != std::string::npos)
             line = line.substr(start, end - start + 1);
 
-        // Ignorer lignes vides ou commentaires
         if (line.empty() || line[0] == '#')
             continue;
 
