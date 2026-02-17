@@ -1,6 +1,7 @@
 #include <iostream>
 #include <fstream>
 #include <string>
+#include "parsing/ConfigParser.hpp"
 
 bool hasConfExtension(const std::string &filename)
 {
@@ -17,40 +18,19 @@ int main(int argc, char **argv)
         return 1;
     }
 
-    std::string configFile = argv[1];
-
-    if (!hasConfExtension(configFile))
+    try
     {
-        std::cerr << "Error: Config file must have .conf extension" << std::endl;
+        ConfigParser parser(argv[1]);
+        std::vector<ServerConfig> servers = parser.parse();
+
+        std::cout << "Nombre de serveurs chargés: "
+                  << servers.size() << std::endl;
+    }
+    catch (const std::exception &e)
+    {
+        std::cerr << e.what() << std::endl;
         return 1;
     }
-
-    std::ifstream file(configFile.c_str());
-    if (!file.is_open())
-    {
-        std::cerr << "Error: Config file does not exist or cannot be opened: "
-                  << configFile << std::endl;
-        return 1;
-    }
-
-    std::string line;
-
-    while (std::getline(file, line))
-    {
-        // Supprimer espaces début/fin
-        size_t start = line.find_first_not_of(" \t");
-        size_t end = line.find_last_not_of(" \t");
-
-        if (start != std::string::npos && end != std::string::npos)
-            line = line.substr(start, end - start + 1);
-
-        if (line.empty() || line[0] == '#')
-            continue;
-
-        std::cout << "Ligne lue: " << line << std::endl;
-    }
-
-    file.close();
 
     return 0;
 }
