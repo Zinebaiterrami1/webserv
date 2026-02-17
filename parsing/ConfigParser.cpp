@@ -4,7 +4,6 @@
 #include <stdexcept>
 #include <iostream>
 
-// -------------------- Utils --------------------
 static std::string trim(const std::string &s)
 {
     size_t start = s.find_first_not_of(" \t");
@@ -14,7 +13,6 @@ static std::string trim(const std::string &s)
     return s.substr(start, end - start + 1);
 }
 
-// -------------------- ConfigParser --------------------
 ConfigParser::ConfigParser(const std::string &filename)
 {
     _filename = filename;
@@ -35,7 +33,6 @@ std::vector<ServerConfig> ConfigParser::parse()
 
         if (line == "server")
         {
-            // Lire la ligne suivante qui doit être "{"
             std::getline(file, line);
             line = trim(line);
             if (line != "{")
@@ -48,6 +45,65 @@ std::vector<ServerConfig> ConfigParser::parse()
     return _servers;
 }
 
+// -------------------- Location Block --------------------
+void ConfigParser::parseLocationBlock(std::ifstream &file, ServerConfig &server, const std::string &firstLine)
+{
+    LocationConfig location;
+    std::string line;
+
+    size_t start = firstLine.find(' ');
+    size_t brace = firstLine.find('{');
+    if (start == std::string::npos || brace == std::string::npos)
+        throw std::runtime_error("Invalid location syntax");
+
+    location.path = trim(firstLine.substr(start, brace - start));
+
+    while (std::getline(file, line))
+    {
+        line = trim(line);
+        if (line.empty() || line[0] == '#') continue;
+        if (line == "}") break;
+
+        if (line[line.size() - 1] != ';')
+            throw std::runtime_error("Missing ';' in location");
+
+        line.erase(line.size() - 1);
+        size_t pos = line.find(' ');
+        if (pos == std::string::npos)
+            throw std::runtime_error("Invalid directive in location");
+
+        std::string key = line.substr(0, pos);
+        std::string value = trim(line.substr(pos + 1));
+
+        if (key == "allowed_methods")
+        {
+            std::stringstream ss(value);
+            std::string method;
+            while (ss >> method)
+                location.allowed_methods.push_back(method);
+        }
+        else if (key == "autoindex")
+        {
+            if (value == "on") location.autoindex = true;
+            else if (value == "off") location.autoindex = false;
+            else throw std::runtime_error("Invalid autoindex value");
+        }
+        else if (key == "upload_path")
+        {
+            location.upload_path = value;
+        }
+        else if (key == "cgi_pass")
+        {
+            location.cgi_pass = value;
+        }
+        else
+        {
+            throw std::runtime_error("Unknown directive in location: " + key);
+        }
+    }
+
+    server.locations.push_back(location);
+}
 // -------------------- Server Block --------------------
 void ConfigParser::parseServerBlock(std::ifstream &file)
 {
@@ -153,63 +209,3 @@ void ConfigParser::parseServerBlock(std::ifstream &file)
     _servers.push_back(server);
 }
 
-// -------------------- Location Block --------------------
-void ConfigParser::parseLocationBlock(std::ifstream &file, ServerConfig &server, const std::string &firstLine)
-{
-    LocationConfig location;
-    std::string line;
-
-    // location / {
-    size_t start = firstLine.find(' ');
-    size_t brace = firstLine.find('{');
-    if (start == std::string::npos || brace == std::string::npos)
-        throw std::runtime_error("Invalid location syntax");
-
-    location.path = trim(firstLine.substr(start, brace - start));
-
-    while (std::getline(file, line))
-    {
-        line = trim(line);
-        if (line.empty() || line[0] == '#') continue;
-        if (line == "}") break;
-
-        if (line[line.size() - 1] != ';')
-            throw std::runtime_error("Missing ';' in location");
-
-        line.erase(line.size() - 1);
-        size_t pos = line.find(' ');
-        if (pos == std::string::npos)
-            throw std::runtime_error("Invalid directive in location");
-
-        std::string key = line.substr(0, pos);
-        std::string value = trim(line.substr(pos + 1));
-
-        if (key == "allowed_methods")
-        {
-            std::stringstream ss(value);
-            std::string method;
-            while (ss >> method)
-                location.allowed_methods.push_back(method);
-        }
-        else if (key == "autoindex")
-        {
-            if (value == "on") location.autoindex = true;
-            else if (value == "off") location.autoindex = false;
-            else throw std::runtime_error("Invalid autoindex value");
-        }
-        else if (key == "upload_path")
-        {
-            location.upload_path = value;
-        }
-        else if (key == "cgi_pass")
-        {
-            location.cgi_pass = value;
-        }
-        else
-        {
-            throw std::runtime_error("Unknown directive in location: " + key);
-        }
-    }
-
-    server.locations.push_back(location);
-}
