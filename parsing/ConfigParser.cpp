@@ -10,6 +10,7 @@ static std::string trim(const std::string &s)
     size_t end = s.find_last_not_of(" \t");
     if (start == std::string::npos)
         return "";
+    // std::cout << s<< std::endl;
     return s.substr(start, end - start + 1);
 }
 
@@ -25,27 +26,35 @@ std::vector<ServerConfig> ConfigParser::parse()
         throw std::runtime_error("Cannot open config file");
 
     std::string line;
+
     while (std::getline(file, line))
     {
         line = trim(line);
+
         if (line.empty() || line[0] == '#')
             continue;
 
         if (line == "server")
         {
-            std::getline(file, line);
+            if (!std::getline(file, line))
+                throw std::runtime_error("Expected '{' after server");
+
             line = trim(line);
             if (line != "{")
                 throw std::runtime_error("Expected '{' after server");
 
             parseServerBlock(file);
         }
+        else
+        {
+            throw std::runtime_error("Invalid directive outside server block: " + line);
+        }
     }
 
     return _servers;
 }
 
-// -------------------- Location Block --------------------
+
 void ConfigParser::parseLocationBlock(std::ifstream &file, ServerConfig &server, const std::string &firstLine)
 {
     LocationConfig location;
@@ -104,7 +113,6 @@ void ConfigParser::parseLocationBlock(std::ifstream &file, ServerConfig &server,
 
     server.locations.push_back(location);
 }
-// -------------------- Server Block --------------------
 void ConfigParser::parseServerBlock(std::ifstream &file)
 {
     ServerConfig server;
@@ -125,7 +133,6 @@ void ConfigParser::parseServerBlock(std::ifstream &file)
         if (line == "}")
             break;
 
-        // ---- Location block ----
         if (line.find("location") == 0 && line[line.size() - 1] == '{')
         {
             parseLocationBlock(file, server, line);
