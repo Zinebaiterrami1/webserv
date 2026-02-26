@@ -7,10 +7,14 @@ private :
     // request req;
 
     //post 
-    std::string Post((const Request& request);
-    std::string saveToFile((const Request& request);
-    std::string executeCGI((const Request& request);
+    std::string handelPost(const Request& request);
+    std::string saveToFile(const Request& request);
+    std::string executeCGI(const Request& request);
 
 public :
     std::string makeResponse();
 };
+
+std::string response::makeResponse(){
+    
+}
