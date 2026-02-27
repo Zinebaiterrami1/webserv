@@ -1,6 +1,7 @@
 #include <iostream>
 #include <fstream>
 #include <string>
+#include "parsing/ConfigParser.hpp"
 
 bool hasConfExtension(const std::string &filename)
 {
@@ -17,29 +18,19 @@ int main(int argc, char **argv)
         return 1;
     }
 
-    std::string configFile = argv[1];
-
-    if (!hasConfExtension(configFile))
+    try
     {
-        std::cerr << "Error: Config file must have .conf extension" << std::endl;
+        ConfigParser parser(argv[1]);
+        std::vector<ServerConfig> servers = parser.parse();
+
+        std::cout << "Nombre de serveurs chargés: "
+                  << servers.size() << std::endl;
+    }
+    catch (const std::exception &e)
+    {
+        std::cerr << e.what() << std::endl;
         return 1;
     }
-
-    std::ifstream file(configFile.c_str());
-    if (!file.is_open())
-    {
-        std::cerr << "Error: Config file does not exist or cannot be opened: "
-                  << configFile << std::endl;
-        return 1;
-    }
-
-    std::cout << "Config file OK: " << configFile << std::endl;
-
-    file.close();
-
-    // 👉 ICI : appel du parser + lancement serveur
-    // ServerConfig server = parseConfig(configFile);
-    // startServer(server);
 
     return 0;
 }

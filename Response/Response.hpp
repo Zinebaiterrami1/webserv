@@ -1,13 +1,14 @@
 #pragma once
 #include <iostream>
 #include "../parsing/request-parse.hpp"
+#include "../parsing/LocationConfig.hpp"
 
 class response{
 private :
     HttpRequest req;
 
     //post 
-    std::string handelPost();
+    std::string handlePOST();
     std::string saveToFile();
     std::string executeCGI();
     //Get
@@ -29,11 +30,16 @@ void handelPost(){
         saveToFile();
 }
 
-
+std::string response::handlePOST(){
+    if(!LocationConfig::allowed_methods().find("POST"))
+        return error(405);
+    
+    
+}
 
 std::string response::makeResponse(){
     if(req.methode == "Post")
-        handelPost();
+        handlePOST();
     // if(req.methode == "Get")
     //     handelGet();
     // if(req.methode == Delet)
