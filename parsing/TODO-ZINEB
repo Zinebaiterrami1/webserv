@@ -6,3 +6,6 @@
 "Connection: keep-alive\r\n"
 "\r\n"
 "<html />";
+
+
+---->setup websocket
