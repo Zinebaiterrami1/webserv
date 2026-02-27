@@ -21,11 +21,40 @@ Si extension du fichier == .py (ou config CGI)
     récupérer sortie
     retourner sortie
 
+Si c est vers un script (PHP, Python…) :
 
-    class HttpRequest {
-    std::string method;
-    std::string path;
-    std::string version;
-    std::map<std::string, std::string> headers;
-    std::string body;
-};
+    Le serveur crée un environnement CGI
+
+    1 - Il passe les headers en variables d’environnement
+
+    2 - Il envoie le body au script via stdin
+
+    3 - Le script traite les données
+
+    4 - Le script génère une réponse (HTML, JSON…)
+
+    5 - Le serveur renvoie ça au client
+
+3️⃣ Qu’est-ce que POST retourne ?
+
+✅ POST retourne toujours :
+
+    HTTP/1.1 STATUS_CODE
+    Headers
+
+    Body
+
+    Mais le status change selon le résultat.
+
+    ✅ Cas normal (succès)
+    🟢 200 OK
+
+    Action réussie.
+
+    🟢 201 Created
+
+    Nouvelle ressource créée (upload par exemple).
+
+    🟢 204 No Content
+
+    Réussi mais pas de body.

@@ -1,20 +1,42 @@
 #pragma once
 #include <iostream>
-// #include "request.hpp"
+#include "../parsing/request-parse.hpp"
 
 class response{
 private :
-    // request req;
+    HttpRequest req;
 
     //post 
-    std::string handelPost(const Request& request);
-    std::string saveToFile(const Request& request);
-    std::string executeCGI(const Request& request);
+    std::string handelPost();
+    std::string saveToFile();
+    std::string executeCGI();
+    //Get
+    //Delet
 
 public :
+    response();
+    response(const response &other);
+    ~response();
+
     std::string makeResponse();
 };
 
-std::string response::makeResponse(){
-    
+
+void handelPost(){
+    if(hasCGI())
+        executeCGI();
+    else
+        saveToFile();
 }
+
+
+
+std::string response::makeResponse(){
+    if(req.methode == "Post")
+        handelPost();
+    // if(req.methode == "Get")
+    //     handelGet();
+    // if(req.methode == Delet)
+    //     hendelDelet();
+}
+
