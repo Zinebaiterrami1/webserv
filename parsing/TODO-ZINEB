@@ -9,3 +9,22 @@
 
 
 ---->setup websocket
+main()
+   ↓
+parse config
+   ↓
+create listening sockets
+   ↓
+multiplexing loop (poll)
+   ↓
+accept clients
+   ↓
+recv data
+   ↓
+parse HTTP
+   ↓
+build response
+   ↓
+send response
+
+socket + poll + accept + recv
