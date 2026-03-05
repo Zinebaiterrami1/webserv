@@ -18,6 +18,7 @@ private:
 public:
     ConfigParser(const std::string &filename);
     std::vector<ServerConfig> parse();
+    ConfigParser();
 };
 
 #endif

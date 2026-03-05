@@ -11,27 +11,26 @@
 #include <unistd.h>
 #include <cstring>
 #include <cerrno>
+#include "../parsing/ConfigParser.hpp"
+// struct Connection
+// {
+//     int fd;
+//     std::string buffer;
+//     HttpRequest request;
+//     ParseState state;
 
-struct Connection
-{
-    int fd;
-    std::string buffer;
-    HttpRequest request;
-    ParseState state;
-
-    Connection(int fd) : fd(fd), state(READING_HEADERS) {}
-};
+//     Connection(int fd) : fd(fd), state(READING_HEADERS) {}
+// };
 
 class Server
 {
     private:
         std::vector<int> _listen_fds;
         std::vector<pollfd> _pfds;
-        std::map<int, Connection> connections;
+        // std::map<int, Connection> connections;
         // Socket info
         int _server_fd;
-        int _port;
-        std::string _host;
+        ConfigParser data; //to get host 127.0.0.1, 
         struct sockaddr_in _address;
     public:
         Server();

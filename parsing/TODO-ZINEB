@@ -28,3 +28,11 @@ build response
 send response
 
 socket + poll + accept + recv
+
+/TO-DO:
+socket
+setsocket
+bind
+listen
+loop epoll
+start multiplexing
