@@ -8,6 +8,7 @@
 #include <netinet/in.h>
 #include <fcntl.h>
 #include <poll.h>
+#include <sys/epoll.h>
 #include <unistd.h>
 #include <cstring>
 #include <cerrno>
@@ -30,6 +31,7 @@ class Server
         // std::map<int, Connection> connections;
         // Socket info
         int _server_fd;
+        int _epoll_fd;
         ConfigParser data; //to get host 127.0.0.1, 
         struct sockaddr_in _address;
     public:
@@ -39,6 +41,7 @@ class Server
         void initSockets();
         void runSockets();
         void acceptClient(int server_fd);
+        void handleClient(int fd);
 };
 
 /*
