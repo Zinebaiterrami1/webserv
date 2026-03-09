@@ -35,7 +35,7 @@ std::string response::saveToFile(){
     return "HTTP/1.1 201 OK\r\nContent-Length: 0\r\n\r\n";
 }
 
-std::string response::handlePOST(){
+std::string Posterrorhandling(){
     if(!LocationConfig::allowed_methods().find("POST" == std::string::npos))
         return error(405);
     if(!request.hasHeader("Content-Length"))//Si le client ne met pas Content-Length → serveur ne sait pas quand s’arrêter → impossible de lire le body correctement → il renvoie 411 Length Required
@@ -48,6 +48,39 @@ std::string response::handlePOST(){
     //     return error(415);
     if(request.getBody().size() != request.getHeader("Content-Length")) //incomplet body or body to long 
         return error(400);
+    return "";
+}
+
+std::string getExtention(const std::string path){
+    size_t pos = path.find_last_of(".");
+    if(pos == std::string::npos)
+        return "";
+    return path.substr(pos);
+}
+
+std::string response::executeCGI(){
+    std::string ext = getFileExtension(request.getPath());//return path from URL (GET /cgi-bin/test.py HTTP/1.1) => /cgi-bin/test.py 
+    if(LocationConfig::cgi_map.find(ext) == LocationConfig::cgi_map.end())//415 Unsupported Media type
+        return error(415);
+    //start CGI process
+    std::string scriptPath = LocationConfig::root + request.getPath();
+    //set environment variables
+    setenv("REQUEST_METHOD", request.getMethod().c_str(), 1);  
+    setenv("CONTENT_LENGTH", request.getHeader("Content-Length").c_str(), 1);
+    setenv("CONTENT_TYPE", request.getHeader("Content-Type").c_str(), 1);
+    //execute CGI script and capture output 
+        std::string cgiPath = LocationConfig::cgi_map[ext];
+        
+
+
+
+    return "HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n";
+}
+
+std::string response::handlePOST(){
+    std::string errorResponse = Posterrorhandling();
+    if(errorResponse != "")
+        return errorResponse;
     if(Locationonfig::cgi_pass != "")
         return executeCGI();
     return saveToFile();

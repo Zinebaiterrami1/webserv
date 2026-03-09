@@ -5,7 +5,7 @@
 
 class response{
 private :
-    HttpRequest req;
+    HttpRequest request;
 
     //post 
     std::string handlePOST();
