@@ -12,36 +12,49 @@
 #include <unistd.h>
 #include <cstring>
 #include <cerrno>
-#include "../parsing/ConfigParser.hpp"
-// struct Connection
-// {
-//     int fd;
-//     std::string buffer;
-//     HttpRequest request;
-//     ParseState state;
+#include "../parsing/ServerConfig.hpp"
 
-//     Connection(int fd) : fd(fd), state(READING_HEADERS) {}
-// };
+//Struct to hold client connection data
+struct Connection
+{
+    int fd;
+    std::string buffer;
+    // HttpRequest request;
+    // ParseState state;
+
+    Connection(int fd) : fd(fd) {}
+};
 
 class Server
 {
     private:
         std::vector<int> _listen_fds;
         std::vector<pollfd> _pfds;
-        // std::map<int, Connection> connections;
+        std::map<int, Connection> connections; // Store client connections
         // Socket info
         int _server_fd;
         int _epoll_fd;
-        ConfigParser data; //to get host 127.0.0.1, 
+        int _client_fd;
+        ServerConfig data; //to get host 127.0.0.1, 
         struct sockaddr_in _address;
     public:
         Server();
         ~Server();
-        void loadConfig(std::string& path);
-        void initSockets();
-        void runSockets();
+
+        //Core fuctions
+        void initSockets(); //Setup server socket
+        void runSockets();  //Main event loop
+
+        // Configuration (implement later)
+        // void loadConfig(std::string& path);
+        
+        //Client handling
         void acceptClient(int server_fd);
         void handleClient(int fd);
+        void removeClient(int fd);
+
+        // Getters
+        int getServerFd() const { return _server_fd; }
 };
 
 /*
