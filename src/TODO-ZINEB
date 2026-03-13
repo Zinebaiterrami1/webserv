@@ -1,0 +1,123 @@
+//parsing req
+"POST HTTP/1.1 200 ok\r\n"
+"Server: nginx/1.2.1\r\n"
+"Content-Type: text/html\r\n"
+"Content-Length: 8\r\n"
+"Connection: keep-alive\r\n"
+"\r\n"
+"<html />";
+
+
+---->setup websocket
+main()
+   ↓
+parse config
+   ↓
+create listening sockets
+   ↓
+multiplexing loop (poll)
+   ↓
+accept clients
+   ↓
+recv data
+   ↓
+parse HTTP
+   ↓
+build response
+   ↓
+send response
+
+socket + poll + accept + recv
+
+/TO-DO:
+socket
+setsocket
+bind
+listen
+loop epoll
+start multiplexing
+
+
+
+
+Now, here's what you need to do next:
+1 - Store data per client
+
+You need a map to store buffers for each client
+
+When data arrives, append to that client's buffer
+
+Don't just print and discard
+
+2 - Check for complete HTTP request
+
+After appending new data, search the client's buffer for "\r\n\r\n"
+
+This marks the end of HTTP headers
+
+If found, you have a complete request (at least the headers)
+
+3 - Handle the request
+
+Once you have complete headers, you can:
+
+Parse the request line (GET /path HTTP/1.1)
+
+Parse headers
+
+Check if there's a body (based on Content-Length or Transfer-Encoding)
+
+Generate a response
+
+4 - Don't close connection immediately
+
+HTTP can be persistent (Connection: keep-alive)
+
+Keep the connection open and wait for more requests
+--------------------------------------------------------------
+Your next steps in order:
+1 - Add a connections map as class member: std::map<int, std::string> _client_buffers;
+
+2 - In handleClient:
+
+Fix the recv to use the correct fd
+
+Append received data to _client_buffers[fd]
+
+Check if buffer contains "\r\n\r\n"
+
+If yes, process the request and send response
+
+If no, wait for more data (return without closing)
+
+3 - Handle client disconnect properly:
+
+When byte_received == 0, remove client from epoll, close fd, and erase from map
+
+4 - Remove client on error (byte_received == -1) only for fatal errors
+
+The key concept: stateful connections - each client maintains its own buffer across multiple read events until a complete request is received.
+
+
+
+        //Process the receiving data
+        // FIX: Append received data to existing buffer for this client
+        std::string receivedData(buffer.begin(), buffer.begin() + byte_received);
+        std::map<int, Connection>::iterator connIt = connections.find(fd);
+        if (connIt == connections.end())
+        {
+            std::cerr << "Unknown client fd: " << fd << std::endl;
+            removeClient(fd);
+            return ;
+        }
+
+        connIt->second.buffer += receivedData; //Append to client's buffer
+        std::cout << "Received " << byte_received << " byte from fd " << fd << std::endl;
+        std::cout << "Current buffer size: " << connIt->second.buffer.size() << std::endl;
+
+        //check if we have a complete HTTP request
+        size_t pos = connIt->second.buffer.find("\r\n\r\n");
+        if(pos != std::string::npos)
+        {
+            std::cout << "Complete HTTP request received!" << std::endl;
+            std::cout << "Full request so far:\n" << connIt->second.buffer << std::endl;

@@ -7,13 +7,28 @@ Server::Server() : data()
     
 }
 
+Connection::Connection() : fd(-1), buffer(""){}
+Connection::Connection(int fd) : fd(fd) {};
+
 void Server::initSockets()
 {
-    _server_fd = socket(AF_INET, SOCK_STREAM | SOCK_NONBLOCK, 0); //serverSocket
+    _server_fd = socket(AF_INET, SOCK_STREAM, 0); //serverSocket
     if(_server_fd == -1)
     {
         std::cerr << "Socket creation failed " << std::endl;
         exit(EXIT_FAILURE);
+    }
+    //Set non-blocking
+    int flags = fcntl(_server_fd, F_GETFL, 0);
+    if(flags == -1)
+    {
+        perror("fcntl F_GETFL");
+        return ;
+    }
+    // Set the O_NONBLOCK flag
+    if (fcntl(_server_fd, F_SETFL, flags | O_NONBLOCK) == -1) {
+        perror("fcntl F_SETFL O_NONBLOCK");
+        return ;
     }
     int opt = 1;
     if(setsockopt(_server_fd, SOL_SOCKET, SO_REUSEADDR, &opt, sizeof(opt)) < 0)\
@@ -24,7 +39,10 @@ void Server::initSockets()
     }
     memset(&_address, 0, sizeof(_address));
     _address.sin_family = AF_INET;
-    _address.sin_port = htons(data.port);
+    int listen_port = data.port;
+    if (listen_port <= 0)
+        listen_port = 8080;
+    _address.sin_port = htons(listen_port);
     _address.sin_addr.s_addr = INADDR_ANY;
 
     if(bind(_server_fd, (struct sockaddr*)&_address, sizeof(_address)) < 0)
@@ -59,7 +77,7 @@ void Server::initSockets()
         close(_epoll_fd);
         exit(EXIT_FAILURE);
     }
-    std::cout << "Server listening on port 8080" << std::endl;
+    std::cout << "Server listening on port " << listen_port << std::endl;
 }
 
 void Server::runSockets()
@@ -104,15 +122,17 @@ void Server::acceptClient(int server_fd)
     struct sockaddr_in client_add;
     socklen_t client_len = sizeof(client_add);
 
-    _client_fd = accept(_server_fd, (struct sockaddr *)&client_add, &client_len);
-    int flags = fcntl(server_fd, F_GETFL, 0);
+    _client_fd = accept(server_fd, (struct sockaddr *)&client_add, &client_len);
+    
+    //Set non-blocking
+    int flags = fcntl(_client_fd, F_GETFL, 0);
     if(flags == -1)
     {
         perror("fcntl F_GETFL");
         return ;
     }
     // Set the O_NONBLOCK flag
-    if (fcntl(server_fd, F_SETFL, flags | O_NONBLOCK) == -1) {
+    if (fcntl(_client_fd, F_SETFL, flags | O_NONBLOCK) == -1) {
         perror("fcntl F_SETFL O_NONBLOCK");
         return ;
     }
@@ -128,7 +148,9 @@ void Server::acceptClient(int server_fd)
         return ;
     }
     //store client info
-    connections [_client_fd] = Connection(_client_fd);
+    //Create and store connection
+    connections [_client_fd] = Connection(_client_fd);//this creates new Connection object
+    // connections.insert(std::pair<int, Connection>(_client_fd, Connection(_client_fd)));
     std::cout << "New client connection detected fd : " << _client_fd << std::endl;
 }
 
@@ -150,10 +172,10 @@ void Server::acceptClient(int server_fd)
  */
 void Server::handleClient(int fd)
 {
-    std::vector<char> buffer(1024); // Allocate a buffer of 1024 bytes
-    size_t byte_received = recv(_client_fd, buffer.data(), buffer.size(), 0);
+    std::vector<char> buffer(4096); // Allocate a buffer of 1024 bytes
+    size_t byte_received = recv(fd, buffer.data(), buffer.size(), 0);
 
-    if(byte_received == -1)
+    if(byte_received == (size_t)-1)
     {
         //Handle error (check errno)
         perror("recv failed");
@@ -162,14 +184,54 @@ void Server::handleClient(int fd)
     else if(byte_received == 0)
     {
         //connection closed by peer
-        std::cout << "connection closed" << std::endl;
+        std::cout << "connection closed fd : " << fd << std::endl;
+        removeClient(fd);  // You need to implement this
+        return ;
     }
     else
     {
         //Process the receiving data
-        //    // Resize the vector to the actual number of bytes received for convenience
-        buffer.resize(byte_received);
-        std::cout << "Received " << byte_received << "bytes: " << std::string(buffer.begin(), buffer.end()) << std::endl;
+        // FIX: Append received data to existing buffer for this client
+        std::string receivedData(buffer.begin(), buffer.begin() + byte_received);
+        connections[fd].buffer += receivedData; //Append to client's buffer
+        std::cout << "Received " << byte_received << " byte from fd " << fd << std::endl;
+        std::cout << "Current buffer size: " << connections[fd].buffer.size() << std::endl;
+
+        //check if we have a complete HTTP request
+        size_t pos = connections[fd].buffer.find("\r\n\r\n");
+        if(pos != std::string::npos)
+        {
+            std::cout << "Complete HTTP request received!" << std::endl;
+            std::cout << "Full request so far:\n" << connections[fd].buffer << std::endl;
+
+            // TODO: Parse the request and generate response
+            // After parsing, you might want to keep the buffer for pipelined requests
+            // or clear it if connection will close
+            //simple response
+            std::string response = 
+                "HTTP/1.1 200 OK\r\n"
+                "Content-Type: text/html\r\n"
+                "Content-Length: 48\r\n"
+                "Connection: close\r\n"
+                "\r\n"
+                "<html><body><h1>Hello World!</h1></body></html>";
+            //send response
+            send(fd, response.c_str(), response.length(), 0);
+            //// For now, close connection after response
+            removeClient(fd);
+        }
     }
 }
 
+void Server::removeClient(int fd)
+{
+     // Remove from epoll (if using epoll)
+    epoll_ctl(_epoll_fd, EPOLL_CTL_DEL, fd, NULL);
+    //close socket fd
+    close(fd);
+    //Remove from map
+    connections.erase(fd);
+    std::cout << "Client " << fd << " Removed" << std::endl;
+}
+
+Server::~Server() {}

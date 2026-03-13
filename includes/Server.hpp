@@ -13,16 +13,25 @@
 #include <cstring>
 #include <cerrno>
 #include "../parsing/ServerConfig.hpp"
+#include "../includes/request-parse.hpp"
 
 //Struct to hold client connection data
 struct Connection
 {
     int fd;
     std::string buffer;
-    // HttpRequest request;
-    // ParseState state;
+    HttpRequest request;
+    ParseState state;
 
-    Connection(int fd) : fd(fd) {}
+    Connection();
+    Connection(int fd);
+    /*
+    The map is working as:
+
+        Key: client file descriptor
+
+        Value: Connection object containing fd and buffer string
+    */
 };
 
 class Server
@@ -46,6 +55,7 @@ class Server
         void runSockets();  //Main event loop
 
         // Configuration (implement later)
+        void setConfig(const ServerConfig& config) { data = config;}
         // void loadConfig(std::string& path);
         
         //Client handling
