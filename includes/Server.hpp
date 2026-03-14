@@ -20,9 +20,9 @@ struct Connection
 {
     int fd;
     std::string buffer;
-    HttpRequest request;
+    HttpRequestParser request;
     ParseState state;
-
+    bool request_parsed;
     Connection();
     Connection(int fd);
     /*
@@ -53,7 +53,6 @@ class Server
         //Core fuctions
         void initSockets(); //Setup server socket
         void runSockets();  //Main event loop
-
         // Configuration (implement later)
         void setConfig(const ServerConfig& config) { data = config;}
         // void loadConfig(std::string& path);

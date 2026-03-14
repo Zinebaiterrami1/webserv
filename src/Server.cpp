@@ -8,7 +8,7 @@ Server::Server() : data()
 }
 
 Connection::Connection() : fd(-1), buffer(""){}
-Connection::Connection(int fd) : fd(fd) {};
+Connection::Connection(int fd) : fd(fd) , request_parsed(false) {};
 
 void Server::initSockets()
 {
@@ -201,6 +201,14 @@ void Server::handleClient(int fd)
         size_t pos = connections[fd].buffer.find("\r\n\r\n");
         if(pos != std::string::npos)
         {
+            if(!connections[fd].request_parsed)
+            {
+                if(connections[fd].request.parseRequest(connections[fd].buffer))
+                {
+                    connections[fd].request_parsed = true;
+                    connections[fd].request.print();
+                }
+            }
             std::cout << "Complete HTTP request received!" << std::endl;
             std::cout << "Full request so far:\n" << connections[fd].buffer << std::endl;
 
