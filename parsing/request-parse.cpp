@@ -200,6 +200,8 @@ bool HttpRequestParser::parseRequest(std::string& raw)
     // }
     std::string bytesBody;
     std::string chunked;
+    std::string chunked_len;
+    int chunked_size;
     int contentLength;
     if(EndofHeader != std::string::npos) //endofheaderfound \r\n\r\n
     {
@@ -209,8 +211,6 @@ bool HttpRequestParser::parseRequest(std::string& raw)
             if(it->first == "Transfer-Encoding")
             {
                 chunked = it->second;
-                //logic to decode chunk
-                
                 break;
             }
             else if(it->first == "Content-Length" || it->first == "content-length" || it->first == "CONTENT-LENGTH")
@@ -235,6 +235,39 @@ bool HttpRequestParser::parseRequest(std::string& raw)
                 break;
             }
             //now i have byte from content lenght
+        }
+        if(chunked == "chunked")
+        {
+            size_t body_pos = start_body;
+            while(body_pos < raw.size())
+            {
+                //fin end of chunk size line \r\n7
+                size_t endofChunk = raw.find("\r\n", body_pos);
+                if(endofChunk == std::string::npos)
+                    return false; //Incomplete chunk size
+                //Extract chunk size in hex
+                chunked_len = raw.substr(body_pos, endofChunk - body_pos);
+                if(chunked_len.empty())
+                    return false; //Invalid chunk size
+                //convert hex to decimal
+                chunked_size = std::stoi(chunked_len, nullptr, 16);
+                if(chunked_size == 0)
+                {
+                    body_pos = endofChunk + 2; //skip final \r\n
+                    break; //end of chunks
+                }
+                //Move pasr the chunk size line
+                body_pos = endofChunk + 2;
+
+                //check if we have enough data fir this chunk 
+                if(body_pos + chunked_size + 2 > raw.size())
+                    return false; //Incomplete chunk data
+                //Extract chunk data
+                req.body += raw.substr(body_pos, chunked_size);
+
+                //Move past chunk data and \r\n
+                body_pos += chunked_size + 2;
+            }
         }
     }
     req.parsed = true;

@@ -97,17 +97,3 @@ When byte_received == 0, remove client from epoll, close fd, and erase from map
 4 - Remove client on error (byte_received == -1) only for fatal errors
 
 The key concept: stateful connections - each client maintains its own buffer across multiple read events until a complete request is received.
-
-
-So inside your if block, the steps are:
-
-Look up Content-Length in req.headers
-If not found → body is empty, done
-If found → convert value to number (e.g. atoi or strtol)
-Check if raw.size() >= start_body + content_length → body fully received
-If yes → req.body = raw.substr(start_body, content_length)
-If no → return false (incomplete, wait for more data)
-The if(EndofHeader != npos) check you already have is actually redundant 
-— you already returned false at the top if it was npos. 
-So you can simplify and just write 
-the body logic directly after the header loop.

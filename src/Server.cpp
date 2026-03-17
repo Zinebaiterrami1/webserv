@@ -173,9 +173,9 @@ void Server::acceptClient(int server_fd)
 void Server::handleClient(int fd)
 {
     std::vector<char> buffer(4096); // Allocate a buffer of 1024 bytes
-    size_t byte_received = recv(fd, buffer.data(), buffer.size(), 0);
+    ssize_t byte_received = recv(fd, buffer.data(), buffer.size(), 0);
 
-    if(byte_received == (size_t)-1)
+    if(byte_received == -1)
     {
         //Handle error (check errno)
         perror("recv failed");
@@ -201,14 +201,23 @@ void Server::handleClient(int fd)
         size_t pos = connections[fd].buffer.find("\r\n\r\n");
         if(pos != std::string::npos)
         {
-            if(!connections[fd].request_parsed)
+            // if(!connections[fd].request_parsed)
+            // {
+            //     if(connections[fd].request.parseRequest(connections[fd].buffer))
+            //     {
+            //         connections[fd].request_parsed = true;
+            //         connections[fd].request.print();
+            //     }
+            // }
+            bool parsed_ok = connections[fd].request.parseRequest(connections[fd].buffer);
+            if(!parsed_ok)
             {
-                if(connections[fd].request.parseRequest(connections[fd].buffer))
-                {
-                    connections[fd].request_parsed = true;
-                    connections[fd].request.print();
-                }
+                std::cout << "Headers received but request body is incomplete, waiting for more data..." << std::endl;
+                return ;
             }
+
+            connections[fd].request_parsed = true;
+            connections[fd].request.print();
             std::cout << "Complete HTTP request received!" << std::endl;
             std::cout << "Full request so far:\n" << connections[fd].buffer << std::endl;
 
