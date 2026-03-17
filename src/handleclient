@@ -1,0 +1,46 @@
+Step-by-step after handleClient:
+1 - In handleClient, after appending data to client buffer:
+```_client_buffers[fd] += std::string(buffer.begin(), buffer.end());```
+
+2 - Check for complete headers:
+
+Look for "\r\n\r\n" in the buffer
+
+If NOT found → return and wait for more data
+
+If found → proceed to parsing
+
+3 - Create a Request Parser class/function:
+
+Extract request line (first line until \r\n)
+
+Extract headers (subsequent lines until empty line)
+
+Check for body (if Content-Length or Transfer-Encoding: chunked)
+
+4 - Parse in stages:
+
+*Stage 1 - Request Line:
+
+-Split by spaces: "GET /index.html HTTP/1.1"
+-Extract: method, path, HTTP version
+
+*Stage 2 - Headers:
+
+-Parse each line until empty line
+-Store in map: "Content-Type: text/html" → key="Content-Type", value="text/html"
+-Look for important headers: Host, Content-Length, Transfer-Encoding, Connection
+
+*Stage 3 - Body (if present):
+
+-If Content-Length: read exactly that many bytes after headers
+-If chunked: implement chunked decoding
+-If no body, request is complete
+
+5 - Generate response (simplified for now):
+
+Based on method and path
+
+Return 200 OK with a simple page
+
+Or 404 if file not found

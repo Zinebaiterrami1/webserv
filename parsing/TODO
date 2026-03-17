@@ -1,8 +1,0 @@
-//parsing req
-"POST HTTP/1.1 200 ok\r\n"
-"Server: nginx/1.2.1\r\n"
-"Content-Type: text/html\r\n"
-"Content-Length: 8\r\n"
-"Connection: keep-alive\r\n"
-"\r\n"
-"<html />";
