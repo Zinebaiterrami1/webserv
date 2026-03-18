@@ -271,5 +271,5 @@ bool HttpRequestParser::parseRequest(std::string& raw)
         }
     }
     req.parsed = true;
-    return true;
+    //
 }

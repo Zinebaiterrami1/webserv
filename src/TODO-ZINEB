@@ -97,3 +97,21 @@ When byte_received == 0, remove client from epoll, close fd, and erase from map
 4 - Remove client on error (byte_received == -1) only for fatal errors
 
 The key concept: stateful connections - each client maintains its own buffer across multiple read events until a complete request is received.
+
+
+/*****
+ * 
+ * 
+ * 
+ * 
+ * Short answer: not fully finished yet.
+
+What is done: request line + headers + Content-Length + basic chunk loop, and server now waits when body is incomplete (request-parse.cpp:239-264, Server.cpp:212-216).
+Blocking issue 1: isParsed() always returns true, even if parse failed (request-parse.cpp:57-59).
+Blocking issue 2: chunk parser does not validate required CRLF after each chunk and final 0\r\n\r\n terminator; it only checks length and breaks on 0 (request-parse.cpp:253-274).
+Blocking issue 3: std::stoi on chunk size can throw and crash parser on malformed input (request-parse.cpp:253).
+Nice-to-fix for RFC correctness: Transfer-Encoding check is strict equality "chunked" (won’t handle values like "gzip, chunked").
+You can announce: “Chunked parsing is implemented in basic form and works for simple cases, but hardening/validation is still in progress.”
+If you want, I can patch the 3 blocking items now so you can announce it as done.
+
+GPT-5.3-Codex • 0.9x
