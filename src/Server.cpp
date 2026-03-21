@@ -215,7 +215,6 @@ void Server::handleClient(int fd)
                 std::cout << "Headers received but request body is incomplete, waiting for more data..." << std::endl;
                 return ;
             }
-
             connections[fd].request_parsed = true;
             connections[fd].request.print();
             std::cout << "Complete HTTP request received!" << std::endl;

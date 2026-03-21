@@ -54,10 +54,10 @@ std::string HttpRequestParser::getBody() const
     return req.body;
 }
 
-bool HttpRequestParser::isParsed() const
-{
-    return true;
-}
+// bool HttpRequestParser::isParsed() const
+// {
+//     return true;
+// }
 
 void HttpRequestParser::print()
 {
@@ -71,6 +71,7 @@ void HttpRequestParser::print()
         std::cout << " " << it->first << " : " << it->second << std::endl;
     }
 }
+
 HttpRequestParser& HttpRequestParser::operator=(const HttpRequestParser& src)
 {
     if(this != &src)
@@ -105,6 +106,22 @@ int isNumeric(const char *bytes)
     if(!bytes[i])
         return 1;
     return 0;
+}
+
+int toHex(std::string& len)
+{
+    int sizee;
+
+    
+    try{
+        sizee = std::stoi(len, nullptr, 16);
+        return sizee;
+    }
+    catch(std::exception& e)
+    {
+        std::cerr << e.what() << std::endl;
+        return -1;
+    }
 }
 
 bool HttpRequestParser::parseRequest(std::string& raw)
@@ -157,50 +174,10 @@ bool HttpRequestParser::parseRequest(std::string& raw)
             break;
         start = LineEnd + 2; //jump past \r\n to next line
     }
-    // std::string bytesBody;
-    // std::string chunked;
-    // int contentLength;
-    // if(EndofHeader != std::string::npos) //endofheaderfound \r\n\r\n
-    // {
-    //     size_t start_body = EndofHeader + 4;
-    //     for(std::map<std::string, std::string>::iterator it = req.headers.begin(); it != req.headers.end(); it++)
-    //     {
-    //         if(it->first == "Content-Length" || it->first == "content-length" || it->first == "CONTENT-LENGTH")
-    //         {
-    //             bytesBody = it->second;
-    //             if(!isNumeric(bytesBody.c_str())) //check if content lenght is numeric and positive
-    //                 return false;
-    //             break;
-    //         }
-    //         //now i have byte from content lenght
-    //     }
-    //     for(std::map<std::string, std::string>::iterator it = req.headers.begin(); it != req.headers.end(); it++)
-    //     {
-    //         if(it->first == "Transfer-Encoding")
-    //         {
-    //             chunked = it->second;
-    //             break;
-    //         }
-    //         //now i get if Transfer-Encoding is in map
-    //     }
-    //     if(bytesBody.empty())
-    //         return true; //here body is empty
-    //     else
-    //     {
-    //         contentLength = atoi(bytesBody.c_str());
-    //         if(raw.size() >= start_body + contentLength)
-    //         {
-    //             //full body received, we must store the body,
-    //             req.body = raw.substr(start_body, contentLength);
-    //             return true;
-    //         }
-    //         else
-    //             return false; //incomplete, wait for more data
-    //     }
-    // }
     std::string bytesBody;
     std::string chunked;
     std::string chunked_len;
+    std::string decodeBody;
     int chunked_size;
     int contentLength;
     if(EndofHeader != std::string::npos) //endofheaderfound \r\n\r\n
@@ -219,7 +196,7 @@ bool HttpRequestParser::parseRequest(std::string& raw)
                 if(!isNumeric(bytesBody.c_str())) //check if content lenght is numeric and positive
                     return false;
                 if(bytesBody.empty())
-                    return true; //here body is empty
+                    return (req.parsed = true); //here body is empty
                 else
                 {
                     contentLength = atoi(bytesBody.c_str());
@@ -227,7 +204,7 @@ bool HttpRequestParser::parseRequest(std::string& raw)
                     {
                         //full body received, we must store the body,
                         req.body = raw.substr(start_body, contentLength);
-                        return true;
+                        return (req.parsed = true);
                     }
                     else
                         return false; //incomplete, wait for more data
@@ -250,12 +227,17 @@ bool HttpRequestParser::parseRequest(std::string& raw)
                 if(chunked_len.empty())
                     return false; //Invalid chunk size
                 //convert hex to decimal
-                chunked_size = std::stoi(chunked_len, nullptr, 16);
+                chunked_size = toHex(chunked_len);
                 if(chunked_size == 0)
                 {
-                    body_pos = endofChunk + 2; //skip final \r\n
-                    break; //end of chunks
+                    if(endofChunk != std::string::npos)
+                    {
+                        body_pos = endofChunk + 2; //skip final \r\n
+                        break; //end of chunks
+                    }
                 }
+                else if(chunked_size == -1)
+                    return false; //stoi failed
                 //Move pasr the chunk size line
                 body_pos = endofChunk + 2;
 
@@ -263,13 +245,13 @@ bool HttpRequestParser::parseRequest(std::string& raw)
                 if(body_pos + chunked_size + 2 > raw.size())
                     return false; //Incomplete chunk data
                 //Extract chunk data
-                req.body += raw.substr(body_pos, chunked_size);
+                decodeBody += raw.substr(body_pos, chunked_size);
 
                 //Move past chunk data and \r\n
                 body_pos += chunked_size + 2;
             }
         }
     }
-    req.parsed = true;
-    //
+    req.body = decodeBody;
+    return (req.parsed = true);
 }

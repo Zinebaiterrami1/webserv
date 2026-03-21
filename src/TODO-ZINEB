@@ -113,5 +113,3 @@ Blocking issue 3: std::stoi on chunk size can throw and crash parser on malforme
 Nice-to-fix for RFC correctness: Transfer-Encoding check is strict equality "chunked" (won’t handle values like "gzip, chunked").
 You can announce: “Chunked parsing is implemented in basic form and works for simple cases, but hardening/validation is still in progress.”
 If you want, I can patch the 3 blocking items now so you can announce it as done.
-
-GPT-5.3-Codex • 0.9x
