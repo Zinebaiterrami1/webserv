@@ -230,11 +230,12 @@ bool HttpRequestParser::parseRequest(std::string& raw)
                 chunked_size = toHex(chunked_len);
                 if(chunked_size == 0)
                 {
-                    if(endofChunk != std::string::npos)
-                    {
-                        body_pos = endofChunk + 2; //skip final \r\n
-                        break; //end of chunks
-                    }
+                    if(endofChunk + 4 > raw.size())
+                        return false; //incomplete final chunk terminator
+                    if(raw.substr(endofChunk + 2, 2) != "\r\n")
+                        return false; //invalid req
+                    body_pos = endofChunk + 2; //skip final \r\n
+                    break; //end of chunks
                 }
                 else if(chunked_size == -1)
                     return false; //stoi failed
@@ -246,7 +247,9 @@ bool HttpRequestParser::parseRequest(std::string& raw)
                     return false; //Incomplete chunk data
                 //Extract chunk data
                 decodeBody += raw.substr(body_pos, chunked_size);
-
+                //check two bytes after extracting chunked data
+                if(raw[body_pos + chunked_size] != '\r' || raw[body_pos + chunked_size + 1] != '\n')
+                    return false; //invalid req
                 //Move past chunk data and \r\n
                 body_pos += chunked_size + 2;
             }

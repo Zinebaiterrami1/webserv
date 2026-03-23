@@ -14,6 +14,7 @@
 #include <cerrno>
 #include "../parsing/ServerConfig.hpp"
 #include "../includes/request-parse.hpp"
+#include "../includes/Client.hpp"
 
 //Struct to hold client connection data
 struct Connection
