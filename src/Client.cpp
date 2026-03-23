@@ -1,5 +1,17 @@
 # include "../includes/Client.hpp"
 
+static std::string buildResponse(const std::string& status, const std::string& contentType, const std::string& body)
+{
+    std::ostringstream oss;
+    oss << "HTTP/1.1 " << status << "\r\n";
+    oss << "Content-Type: " << contentType << "\r\n";
+    oss << "Content-Length: " << body.size() << "\r\n";
+    oss << "Connection: close\r\n";
+    oss << "\r\n";
+    oss << body;
+    return oss.str();
+}
+
 std::string Client::generateResponse(Connection& conn)
 {
     std::string response;
@@ -7,34 +19,35 @@ std::string Client::generateResponse(Connection& conn)
     getMeth = conn.request.getMethod();
     if (getMeth == "GET")
     {
-        // Try to serve file from path
-        response = "HTTP/1.1 200 OK\r\n"
-                   "Content-Type: text/html\r\n"
-                   "Content-Length: 48\r\n"
-                   "\r\n"
-                   "<html><body><h1>GET request for " + conn.request.getPath() + "</h1></body></html>";
+        std::string reqPath = conn.request.getPath();
+        if (reqPath.empty() || reqPath == "/")
+            reqPath = "/index.html";
+
+        std::string filePath = "www/html" + reqPath;
+        std::ifstream file(filePath.c_str(), std::ios::in | std::ios::binary);
+        if (!file)
+        {
+            std::string body = "<html><body><h1>404 Not Found</h1></body></html>";
+            return buildResponse("404 Not Found", "text/html", body);
+        }
+
+        std::ostringstream bodyStream;
+        bodyStream << file.rdbuf();
+        response = buildResponse("200 OK", "text/html", bodyStream.str());
     }
     else if (getMeth == "POST")
     {
-        response = "HTTP/1.1 200 OK\r\n"
-                   "Content-Type: text/html\r\n"
-                   "Content-Length: 49\r\n"
-                   "\r\n"
-                   "<html><body><h1>POST request received</h1></body></html>";
+        std::string body = "<html><body><h1>POST request received</h1></body></html>";
+        response = buildResponse("200 OK", "text/html", body);
     }
     else if (getMeth == "DELETE")
     {
-        response = "HTTP/1.1 200 OK\r\n"
-                   "Content-Type: text/html\r\n"
-                   "Content-Length: 51\r\n"
-                   "\r\n"
-                   "<html><body><h1>DELETE request received</h1></body></html>";
+        std::string body = "<html><body><h1>DELETE request received</h1></body></html>";
+        response = buildResponse("200 OK", "text/html", body);
     }
     else
     {
-        response = "HTTP/1.1 405 Method Not Allowed\r\n"
-                   "Content-Length: 0\r\n"
-                   "\r\n";
+        response = buildResponse("405 Method Not Allowed", "text/plain", "");
     }
     
     return response;

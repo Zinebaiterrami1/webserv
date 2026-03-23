@@ -247,6 +247,7 @@ void Server::handleClient(int fd)
 
             
             //generate response based on parsed data
+            // Client client;
             std::string response = client.generateResponse(connections[fd]);
             //send response
             send(fd, response.c_str(), response.length(), 0);

@@ -1,8 +1,10 @@
 # pragma once
 
-# include "request-parse.hpp"
-# include "Server.hpp"
+# include "../includes/Server.hpp"
+# include <fstream>
+# include <sstream>
 
+struct Connection;
 
 class Client
 {
