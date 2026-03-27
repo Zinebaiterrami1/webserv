@@ -6,7 +6,7 @@ HttpRequestParser::HttpRequestParser()
     req.path = "";
     req.version = "";
     req.body = "";
-    req.headers = {};
+    req.headers.clear();
     req.parsed = false;
 }
 
@@ -114,7 +114,7 @@ int toHex(std::string& len)
 
     
     try{
-        sizee = std::stoi(len, nullptr, 16);
+        sizee = strtol(len.c_str(), NULL, 16);
         return sizee;
     }
     catch(std::exception& e)

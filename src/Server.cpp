@@ -233,7 +233,7 @@ void Server::handleClient(int fd)
         {
             if(!connections[fd].request_parsed)
             {
-                if(!connections[fd].request.parseRequest(connections[fd].buffer))
+                if(connections[fd].request.parseRequest(connections[fd].buffer))
                 {
                     connections[fd].request_parsed = true;
                     connections[fd].request.print();
