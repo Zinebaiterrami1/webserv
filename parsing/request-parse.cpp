@@ -6,6 +6,7 @@ HttpRequestParser::HttpRequestParser()
     req.path = "";
     req.version = "";
     req.body = "";
+    req.content_length = "";
     req.headers.clear();
     req.parsed = false;
 }
@@ -169,6 +170,8 @@ bool HttpRequestParser::parseRequest(std::string& raw)
             key = line.substr(0, colon);
             value = line.substr(colon + 2);
             req.headers[key] = value;
+            if(key == "Content-Length" || key == "content-length" || key == "CONTENT-LENGTH")
+                req.content_length = value;
         }
         if(LineEnd == std::string::npos)
             break;
