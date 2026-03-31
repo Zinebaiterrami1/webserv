@@ -1,5 +1,9 @@
 # include "../includes/Client.hpp"
 
+int Client::getStatusClient() const
+{
+    return status_code_client;
+}
 
 std::string Client::generateResponse(Connection& conn)
 {
