@@ -2,6 +2,7 @@
 #define SERVERCONFIG_HPP
 #include <iostream>
 #include <vector>
+#include<string.h>
 #include "LocationConfig.hpp"
 #include <map>
 
@@ -18,7 +19,7 @@ public:
 
     LocationConfig* getLocationForRequest(const std::string &requestPath)
     {
-        LocationConfig* bestMatch = nullptr;
+        LocationConfig* bestMatch = NULL;
         size_t bestLength = 0;
 
         for (size_t i = 0; i < locations.size(); ++i)
@@ -26,7 +27,7 @@ public:
             const LocationConfig &loc = locations[i];
 
             if (loc.path == "/") {
-                if (bestMatch == nullptr) {
+                if (bestMatch == NULL) {
                     bestMatch = const_cast<LocationConfig*>(&loc);
                     bestLength = 1;
                 }

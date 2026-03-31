@@ -1,0 +1,254 @@
+# include "../includes/Server.hpp"
+
+#define MAX_EVENTS 50
+
+Server::Server() : data()
+{
+    
+}
+
+Connection::Connection() : fd(-1), buffer(""){}
+Connection::Connection(int fd) : fd(fd) , request_parsed(false) {};
+
+void Server::initSockets()
+{
+    _server_fd = socket(AF_INET, SOCK_STREAM, 0); //serverSocket
+    if(_server_fd == -1)
+    {
+        std::cerr << "Socket creation failed " << std::endl;
+        exit(EXIT_FAILURE);
+    }
+    //Set non-blocking
+    int flags = fcntl(_server_fd, F_GETFL, 0);
+    if(flags == -1)
+    {
+        perror("fcntl F_GETFL");
+        return ;
+    }
+    // Set the O_NONBLOCK flag
+    if (fcntl(_server_fd, F_SETFL, flags | O_NONBLOCK) == -1) {
+        perror("fcntl F_SETFL O_NONBLOCK");
+        return ;
+    }
+    int opt = 1;
+    if(setsockopt(_server_fd, SOL_SOCKET, SO_REUSEADDR, &opt, sizeof(opt)) < 0)\
+    {
+        perror("setsockopt failed");
+        close(_server_fd);
+        exit(EXIT_FAILURE);
+    }
+    memset(&_address, 0, sizeof(_address));
+    _address.sin_family = AF_INET;
+    int listen_port = data.port;
+    if (listen_port <= 0)
+        listen_port = 8080;
+    _address.sin_port = htons(listen_port);
+    _address.sin_addr.s_addr = INADDR_ANY;
+
+    if(bind(_server_fd, (struct sockaddr*)&_address, sizeof(_address)) < 0)
+    {
+        perror("bind()");
+        close(_server_fd);
+        exit(EXIT_FAILURE);
+    }
+
+    if(listen(_server_fd, SOMAXCONN) < 0)
+    {
+        perror("listen()");
+        close(_server_fd);
+        exit(EXIT_FAILURE);
+    }
+
+    _epoll_fd = epoll_create1(0);
+    if(_epoll_fd == -1)
+    {
+        perror("epoll_create1()");
+        close(_server_fd);
+        exit(EXIT_FAILURE);
+    }
+
+    struct epoll_event ev;
+    ev.events = EPOLLIN; //Ready to read
+    ev.data.fd = _server_fd; //Attach FD for identification
+    if(epoll_ctl(_epoll_fd, EPOLL_CTL_ADD, _server_fd, &ev) == -1)
+    {
+        perror("epoll_ctl()");
+        close(_server_fd);
+        close(_epoll_fd);
+        exit(EXIT_FAILURE);
+    }
+    std::cout << "Server listening on port " << listen_port << std::endl;
+}
+
+void Server::runSockets()
+{
+    struct epoll_event events[MAX_EVENTS];
+    while(true)
+    {
+        int nfds = epoll_wait(_epoll_fd, events, MAX_EVENTS, -1);
+        if (nfds == -1)
+        {
+            if (errno == EINTR)
+                continue; // Interrupted by signal
+            perror("epoll_wait()");
+            break;
+        }
+
+        for(int i = 0; i < nfds; i++)
+        {
+            if(events[i].data.fd == _server_fd)
+            {
+                acceptClient(_server_fd);
+            }
+            else
+            {
+                handleClient(events[i].data.fd);
+            }
+        }
+    }
+}
+
+/*
+Call accept() when server_fd is ready
+
+Set the new client socket to non-blocking using fcntl()
+
+Add the client fd to epoll with EPOLLIN flag
+
+Store client info (create a Connection struct with fd and buffer)
+*/
+void Server::acceptClient(int server_fd)
+{
+    struct sockaddr_in client_add;
+    socklen_t client_len = sizeof(client_add);
+
+    _client_fd = accept(server_fd, (struct sockaddr *)&client_add, &client_len);
+    
+    //Set non-blocking
+    int flags = fcntl(_client_fd, F_GETFL, 0);
+    if(flags == -1)
+    {
+        perror("fcntl F_GETFL");
+        return ;
+    }
+    // Set the O_NONBLOCK flag
+    if (fcntl(_client_fd, F_SETFL, flags | O_NONBLOCK) == -1) {
+        perror("fcntl F_SETFL O_NONBLOCK");
+        return ;
+    }
+    
+    struct epoll_event ev;
+    ev.events = EPOLLIN | EPOLLRDHUP; //EPOLLRDHUP detects client disconnection
+    ev.data.fd = _client_fd; //Attach FD for identification
+    if(epoll_ctl(_epoll_fd, EPOLL_CTL_ADD, _client_fd, &ev) == -1)
+    {
+        perror("epoll_ctl()");
+        close(_client_fd);
+        close(_epoll_fd);
+        return ;
+    }
+    //store client info
+    //Create and store connection
+    connections [_client_fd] = Connection(_client_fd);//this creates new Connection object
+    // connections.insert(std::pair<int, Connection>(_client_fd, Connection(_client_fd)));
+    std::cout << "New client connection detected fd : " << _client_fd << std::endl;
+}
+
+/**
+ * Implement handleClient()
+
+    Call recv() to read data
+
+    Handle return values:
+
+    0: Data received, append to client's buffer
+
+    = 0: Client disconnected, remove client
+
+    < 0: Error, remove client if fatal
+
+    Check if you have a complete HTTP request (look for "\r\n\r\n")
+
+ */
+void Server::handleClient(int fd)
+{
+    std::vector<char> buffer(4096); // Allocate a buffer of 1024 bytes
+    ssize_t byte_received = recv(fd, buffer.data(), buffer.size(), 0);
+
+    if(byte_received == -1)
+    {
+        //Handle error (check errno)
+        perror("recv failed");
+        return ;
+    }
+    else if(byte_received == 0)
+    {
+        //connection closed by peer
+        std::cout << "connection closed fd : " << fd << std::endl;
+        removeClient(fd);  // You need to implement this
+        return ;
+    }
+    else
+    {
+        //Process the receiving data
+        // FIX: Append received data to existing buffer for this client
+        std::string receivedData(buffer.begin(), buffer.begin() + byte_received);
+        connections[fd].buffer += receivedData; //Append to client's buffer
+        std::cout << "Received " << byte_received << " byte from fd " << fd << std::endl;
+        std::cout << "Current buffer size: " << connections[fd].buffer.size() << std::endl;
+
+        //check if we have a complete HTTP request
+        size_t pos = connections[fd].buffer.find("\r\n\r\n");
+        if(pos != std::string::npos)
+        {
+            // if(!connections[fd].request_parsed)
+            // {
+            //     if(connections[fd].request.parseRequest(connections[fd].buffer))
+            //     {
+            //         connections[fd].request_parsed = true;
+            //         connections[fd].request.print();
+            //     }
+            // }
+            bool parsed_ok = connections[fd].request.parseRequest(connections[fd].buffer);
+            if(!parsed_ok)
+            {
+                std::cout << "Headers received but request body is incomplete, waiting for more data..." << std::endl;
+                return ;
+            }
+
+            connections[fd].request_parsed = true;
+            connections[fd].request.print();
+            std::cout << "Complete HTTP request received!" << std::endl;
+            std::cout << "Full request so far:\n" << connections[fd].buffer << std::endl;
+
+            // TODO: Parse the request and generate response
+            // After parsing, you might want to keep the buffer for pipelined requests
+            // or clear it if connection will close
+            //simple response
+            std::string response = 
+                "HTTP/1.1 200 OK\r\n"
+                "Content-Type: text/html\r\n"
+                "Content-Length: 46\r\n"
+                "Connection: close\r\n"
+                "\r\n"
+                "<html><body><h1>Hello World!</h1></body></html>";
+            //send response
+            send(fd, response.c_str(), response.length(), 0);
+            //// For now, close connection after response
+            removeClient(fd);
+        }
+    }
+}
+
+void Server::removeClient(int fd)
+{
+     // Remove from epoll (if using epoll)
+    epoll_ctl(_epoll_fd, EPOLL_CTL_DEL, fd, NULL);
+    //close socket fd
+    close(fd);
+    //Remove from map
+    connections.erase(fd);
+    std::cout << "Client " << fd << " Removed" << std::endl;
+}
+
+Server::~Server() {}

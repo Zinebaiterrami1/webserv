@@ -4,6 +4,11 @@
 #include <stdexcept>
 #include <iostream>
 
+ConfigParser::ConfigParser()
+{
+
+}
+
 static std::string trim(const std::string &s)
 {
     size_t start = s.find_first_not_of(" \t");
@@ -105,18 +110,11 @@ void ConfigParser::parseLocationBlock(std::ifstream &file, ServerConfig &server,
         {
             location.cgi_pass = value;
         }
-        else if (key == "root")   
-        {
-            location.root = value;
-        }
         else
         {
             throw std::runtime_error("Unknown directive in location: " + key);
         }
     }
-        // Si le root n'est pas défini pour la location, hérite du root global du serveur
-    if (location.root.empty())
-        location.root = server.root;
     server.locations.push_back(location);
 }
 void ConfigParser::parseServerBlock(std::ifstream &file)
