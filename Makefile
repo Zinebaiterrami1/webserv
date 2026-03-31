@@ -4,7 +4,8 @@ CXX = g++
 
 CXXFLAGS = -Wall -Wextra -Werror -std=c++98
 
-SRC = main.cpp parsing/ConfigParser.cpp
+SRC = main.cpp parsing/ConfigParser.cpp parsing/request-parse.cpp \
+	src/Client.cpp src/Server.cpp
 
 OBJ = $(SRC:.cpp=.o)
 
