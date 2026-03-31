@@ -97,3 +97,50 @@ When byte_received == 0, remove client from epoll, close fd, and erase from map
 4 - Remove client on error (byte_received == -1) only for fatal errors
 
 The key concept: stateful connections - each client maintains its own buffer across multiple read events until a complete request is received.
+
+
+HANDLE Transfer-Encoding + Content-Length (important)
+Policy (recommended strict mode):
+1) If Transfer-Encoding exists and includes "chunked", body must be parsed as chunked.
+2) If Transfer-Encoding and Content-Length are both present in same request -> reject request (400 Bad Request).
+   (This prevents request smuggling ambiguity.)
+3) If only Content-Length exists -> read exactly Content-Length bytes.
+4) If neither exists -> empty body.
+
+Implementation steps inside parseRequest():
+1) Read headers case-insensitively:
+   - hasTE, teValue
+   - hasCL, clValue
+2) If hasTE && hasCL:
+   - return false from parser and set parser error reason = BAD_REQUEST (or a bool flag)
+3) Else if hasTE:
+   - verify teValue contains "chunked" (not only equality check)
+   - decode chunked body
+4) Else if hasCL:
+   - validate numeric and >= 0
+   - if incomplete bytes, return false (wait more)
+5) On success set req.parsed = true
+
+Server-side response mapping:
+- parseRequest() false because incomplete data -> keep connection open, wait for more recv()
+- parseRequest() false because malformed/conflicting headers -> send 400 and close/remove client
+
+Quick pseudo-code:
+
+bool hasTE = headerExists("transfer-encoding");
+bool hasCL = headerExists("content-length");
+
+if (hasTE && hasCL)
+    return setBadRequest("TE and CL together are forbidden");
+
+if (hasTE)
+    return parseChunkedBody(raw, start_body);
+
+if (hasCL)
+    return parseContentLengthBody(raw, start_body, clValue);
+
+req.body = "";
+req.parsed = true;
+return true;
+
+

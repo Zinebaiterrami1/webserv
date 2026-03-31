@@ -174,6 +174,7 @@ void Server::handleClient(int fd)
 {
     std::vector<char> buffer(4096); // Allocate a buffer of 1024 bytes
     ssize_t byte_received = recv(fd, buffer.data(), buffer.size(), 0);
+    Client client;
 
     if(byte_received == -1)
     {
@@ -199,43 +200,69 @@ void Server::handleClient(int fd)
 
         //check if we have a complete HTTP request
         size_t pos = connections[fd].buffer.find("\r\n\r\n");
+        // if(pos != std::string::npos)
+        // {
+        //     bool parsed_ok = connections[fd].request.parseRequest(connections[fd].buffer);
+        //     if(!parsed_ok)
+        //     {
+        //         std::cout << "Headers received but request body is incomplete, waiting for more data..." << std::endl;
+        //         return ;
+        //     }
+        //     connections[fd].request_parsed = true;
+        //     connections[fd].request.print();
+        //     std::cout << "Complete HTTP request received!" << std::endl;
+        //     std::cout << "Full request so far:\n" << connections[fd].buffer << std::endl;
+
+        //     // TODO: Parse the request and generate response
+        //     // After parsing, you might want to keep the buffer for pipelined requests
+        //     // or clear it if connection will close
+        //     //simple response
+        //     std::string response = 
+        //         "HTTP/1.1 200 OK\r\n"
+        //         "Content-Type: text/html\r\n"
+        //         "Content-Length: 46\r\n"
+        //         "Connection: close\r\n"
+        //         "\r\n"
+        //         "<html><body><h1>Hello World!</h1></body></html>";
+        //     //send response
+        //     send(fd, response.c_str(), response.length(), 0);
+        //     //// For now, close connection after response
+        //     removeClient(fd);
+        // }
         if(pos != std::string::npos)
         {
-            // if(!connections[fd].request_parsed)
-            // {
-            //     if(connections[fd].request.parseRequest(connections[fd].buffer))
-            //     {
-            //         connections[fd].request_parsed = true;
-            //         connections[fd].request.print();
-            //     }
-            // }
-            bool parsed_ok = connections[fd].request.parseRequest(connections[fd].buffer);
-            if(!parsed_ok)
+            if(!connections[fd].request_parsed)
             {
-                std::cout << "Headers received but request body is incomplete, waiting for more data..." << std::endl;
-                return ;
+                if(connections[fd].request.parseRequest(connections[fd].buffer))
+                {
+                    connections[fd].request_parsed = true;
+                    connections[fd].request.print();
+                }
             }
-
-            connections[fd].request_parsed = true;
-            connections[fd].request.print();
             std::cout << "Complete HTTP request received!" << std::endl;
             std::cout << "Full request so far:\n" << connections[fd].buffer << std::endl;
 
-            // TODO: Parse the request and generate response
             // After parsing, you might want to keep the buffer for pipelined requests
             // or clear it if connection will close
-            //simple response
-            std::string response = 
-                "HTTP/1.1 200 OK\r\n"
-                "Content-Type: text/html\r\n"
-                "Content-Length: 46\r\n"
-                "Connection: close\r\n"
-                "\r\n"
-                "<html><body><h1>Hello World!</h1></body></html>";
+
+            
+            //generate response based on parsed data
+            // Client client;
+            std::string response = client.generateResponse(connections[fd]);
             //send response
             send(fd, response.c_str(), response.length(), 0);
-            //// For now, close connection after response
-            removeClient(fd);
+            
+            //check if connection should close
+            std::map<std::string, std::string> headers = connections[fd].request.getHeader();
+            std::map<std::string, std::string>::const_iterator it = headers.find("Connection");
+            if(it !=  headers.end() && it->second == "keep-alive")
+            {
+                // Clear buffer but keep connection open for next request
+                connections[fd].buffer.clear();
+                connections[fd].request_parsed = false;
+            }
+            else
+                removeClient(fd);
         }
     }
 }

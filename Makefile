@@ -20,6 +20,8 @@ $(NAME): $(OBJ)
 clean:
 	rm -f $(OBJ) $(NAME)
 
+fclean: clean
+
 re: clean all
 
 .PHONY: all clean re
