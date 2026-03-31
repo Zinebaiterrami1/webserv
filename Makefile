@@ -2,10 +2,10 @@ NAME = webserv
 
 CXX = g++
 
-CXXFLAGS = -Wall -Wextra -Werror -std=c++98
+CXXFLAGS = -Wall -Wextra -Werror -std=c++98 -Iparsing
 
 SRC = main.cpp parsing/ConfigParser.cpp parsing/request-parse.cpp \
-	src/Client.cpp src/Server.cpp
+	src/Client.cpp src/Server.cpp Response/Get.cpp
 
 OBJ = $(SRC:.cpp=.o)
 
