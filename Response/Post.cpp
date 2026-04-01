@@ -64,7 +64,7 @@ std::string response::executeCGI(){
     if(LocationConfig::cgi_map.find(ext) == LocationConfig::cgi_map.end())//415 Unsupported Media type
         return error(415);
     //start CGI process
-    std::string scriptPath = LocationConfig::root + request.getPath();
+    std::string scriptPath = LocationConfig::root + request.path();
     //set environment variables
     setenv("REQUEST_METHOD", request.getMethod().c_str(), 1);  
     setenv("CONTENT_LENGTH", request.getHeader("Content-Length").c_str(), 1);
