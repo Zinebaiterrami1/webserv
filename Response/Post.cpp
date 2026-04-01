@@ -1,5 +1,6 @@
 #include "Response.hpp"
 
+
 std::string getStatusMessage(int code){
     switch(code){
         case 405: return "Methode Not Allowed";
@@ -7,7 +8,7 @@ std::string getStatusMessage(int code){
         case 400: return "Bad Request";//lenght not number
         case 413: return "Payload Too Large"; // content-lenght > MAX_BODY_SIZE
         // case 415 return "Unsupported Media Type"; // content-type not supported
-        default return "Internal Server Error";
+        default: return "Internal Server Error";
     }
 }
 
@@ -38,15 +39,15 @@ std::string response::saveToFile(){
 std::string Posterrorhandling(){
     if(!LocationConfig::allowed_methods().find("POST" == std::string::npos))
         return error(405);
-    if(!request.hasHeader("Content-Length"))//Si le client ne met pas Content-Length → serveur ne sait pas quand s’arrêter → impossible de lire le body correctement → il renvoie 411 Length Required
+    if(!request.Content-Length)//Si le client ne met pas Content-Length → serveur ne sait pas quand s’arrêter → impossible de lire le body correctement → il renvoie 411 Length Required
         return error(411);
-    if(!isNumber(request.getHeader("Content-Length"))) //Si le client met un Content-Length qui n’est pas un nombre → serveur ne peut pas lire le body correctement → il renvoie 400 Bad Request
+    if(!isNumber(request.headers[])) //Si le client met un Content-Length qui n’est pas un nombre → serveur ne peut pas lire le body correctement → il renvoie 400 Bad Request
         return error(400);
-    if(request.getHeader("Content-Length") > MAX_BODY_SIZE) //koukou // est ce quil est tjr dans config file ?   //Si le client met
+    if(request.Content-Length > MAX_BODY_SIZE) //koukou // est ce quil est tjr dans config file ?   //Si le client met
         return error(413);
     // if(request.hasHeader("Content-Type") && !isValidContentType(request.getHeader("Content-Type"))) //Si le client met un Content-Type qui n’est pas supporté par le serveur → serveur ne peut pas traiter la requête → il renvoie 415 Unsupported Media Type
     //     return error(415);
-    if(request.getBody().size() != request.getHeader("Content-Length")) //incomplet body or body to long 
+    if(request.body().size() != request.headers("Content-Length")) //incomplet body or body to long 
         return error(400);
     return "";
 }

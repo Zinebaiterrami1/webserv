@@ -2,6 +2,7 @@
 #include <fstream>
 #include <string>
 #include "parsing/ConfigParser.hpp"
+#include "includes/Server.hpp"
 
 bool hasConfExtension(const std::string &filename)
 {
@@ -12,6 +13,7 @@ bool hasConfExtension(const std::string &filename)
 
 int main(int argc, char **argv)
 {
+    Server server;
     if (argc != 2)
     {
         std::cerr << "Usage: ./webserv <config_file.conf>" << std::endl;
@@ -20,11 +22,19 @@ int main(int argc, char **argv)
 
     try
     {
+        int nbserver;
         ConfigParser parser(argv[1]);
         std::vector<ServerConfig> servers = parser.parse();
 
         std::cout << "Nombre de serveurs chargés: "
                   << servers.size() << std::endl;
+        nbserver = servers.size();
+        for(int i = 0; i < nbserver; i++)
+        {
+            server.setConfig(servers[i]);
+            server.initSockets();
+            server.runSockets();
+        }
     }
     catch (const std::exception &e)
     {

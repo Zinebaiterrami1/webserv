@@ -4,6 +4,11 @@
 #include <stdexcept>
 #include <iostream>
 
+ConfigParser::ConfigParser()
+{
+
+}
+
 static std::string trim(const std::string &s)
 {
     size_t start = s.find_first_not_of(" \t");

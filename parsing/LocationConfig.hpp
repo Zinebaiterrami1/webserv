@@ -8,6 +8,7 @@ class LocationConfig
     public :
         //std::string root;
         std::string path;
+        std::string root;
         std::vector<std::string> allowed_methods;
         std::string upload_path;
         bool autoindex;

@@ -1,0 +1,74 @@
+# pragma once
+
+#include <iostream>
+#include <string>
+#include <vector>
+#include <map>
+#include <sys/socket.h>
+#include <netinet/in.h>
+#include <fcntl.h>
+#include <poll.h>
+#include <sys/epoll.h>
+#include <unistd.h>
+#include <cstring>
+#include <cerrno>
+#include "../parsing/ServerConfig.hpp"
+#include "../includes/request-parse.hpp"
+#include "../includes/Client.hpp"
+
+//Struct to hold client connection data
+struct Connection
+{
+    int fd;
+    std::string buffer;
+    HttpRequestParser request;
+    ParseState state;
+    bool request_parsed;
+    Connection();
+    Connection(int fd);
+    /*
+    The map is working as:
+
+        Key: client file descriptor
+
+        Value: Connection object containing fd and buffer string
+    */
+};
+
+class Server
+{
+    private:
+        std::vector<int> _listen_fds;
+        std::vector<pollfd> _pfds;
+        std::map<int, Connection> connections; // Store client connections
+        // Socket info
+        int _server_fd;
+        int _epoll_fd;
+        int _client_fd;
+        ServerConfig data; //to get host 127.0.0.1, 
+        struct sockaddr_in _address;
+    public:
+        Server();
+        ~Server();
+
+        //Core fuctions
+        void initSockets(); //Setup server socket
+        void runSockets();  //Main event loop
+        // Configuration (implement later)
+        void setConfig(const ServerConfig& config) { data = config;}
+        // void loadConfig(std::string& path);
+        
+        //Client handling
+        void acceptClient(int server_fd);
+        void handleClient(int fd);
+        void removeClient(int fd);
+
+        // Getters
+        int getServerFd() const { return _server_fd; }
+};
+
+/*
+In C++, "poll" typically refers to the poll() system call used for I/O multiplexing, 
+allowing a program to efficiently monitor multiple file descriptors (like sockets, pipes, or files)
+to see if they are ready for reading, writing, or if an error occurred.
+*/

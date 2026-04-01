@@ -3,6 +3,7 @@
 # include <iostream>
 # include <string>
 # include <map>
+# include <cstdlib>
 
 struct HttpRequest
 {
@@ -11,6 +12,7 @@ struct HttpRequest
     std::string version; // HTTP/1.1
     std::map<std::string, std::string> headers;
     std::string body;
+    bool parsed;
 };
 
 enum ParseState
@@ -32,5 +34,21 @@ class HttpRequestParser
         ~HttpRequestParser();
         HttpRequestParser& operator=(const HttpRequestParser& src);
         HttpRequestParser(const HttpRequestParser& src);
-        int Request_Parser(std::string line);
+        bool parseRequest(std::string& raw);
+
+        //Getters
+        std::string getMethod() const;
+        std::string getPath() const;
+        std::string getVersion() const;
+        std::map<std::string, std::string> getHeader() const;
+        std::string getBody() const;
+        // bool isParsed() const;
+
+        //Debug
+        void print();
+
+        class ParseReq : public std::exception
+        {
+            const char* what() const throw();
+        };
 };
