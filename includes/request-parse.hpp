@@ -13,6 +13,7 @@ struct HttpRequest
     std::map<std::string, std::string> headers;
     std::string body;
     bool parsed;
+    std::string content_length;
 };
 
 enum ParseState

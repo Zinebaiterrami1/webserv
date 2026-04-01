@@ -8,6 +8,7 @@ HttpRequestParser::HttpRequestParser()
     req.body = "";
     req.headers.clear();
     req.parsed = false;
+    req.content_length = "";
 }
 
 HttpRequestParser::~HttpRequestParser() {}
@@ -169,6 +170,11 @@ bool HttpRequestParser::parseRequest(std::string& raw)
             key = line.substr(0, colon);
             value = line.substr(colon + 2);
             req.headers[key] = value;
+            if(key == "Content-Length")
+                req.content_length = value;
+            else
+                req.content_length = "";
+            std::cout << "sdffdsf" << req.content_length ;
         }
         if(LineEnd == std::string::npos)
             break;
