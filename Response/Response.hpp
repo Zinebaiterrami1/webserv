@@ -4,24 +4,23 @@
 #include <sstream>
 #include <vector>
 #include <sys/stat.h>
-#include <algorithm> // pour std::find
+#include <algorithm> 
 #include "../includes/request-parse.hpp"
 #include "LocationConfig.hpp"
+#include "ServerConfig.hpp"
 
 class response {
 private:
     HttpRequest request;
+    ServerConfig* serverConfig;
     LocationConfig locationConfig;
 
-    // POST
     std::string handlePOST();
     std::string saveToFile();
     std::string executeCGI();
 
-    // GET
     std::string handleGet();
 
-    // DELETE
     std::string handleDelete();
 
 public:
@@ -35,5 +34,4 @@ public:
     std::string makeResponse();
 };
 
-// Fonction utilitaire pour construire l'erreur HTTP
 std::string error(int code);

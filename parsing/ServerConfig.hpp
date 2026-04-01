@@ -5,6 +5,7 @@
 #include<string.h>
 #include "LocationConfig.hpp"
 #include <map>
+#include <map>
 
 class ServerConfig
 {
@@ -17,31 +18,7 @@ public:
     std::map<int, std::string> error_pages;
     std::vector<LocationConfig> locations;
 
-    LocationConfig* getLocationForRequest(const std::string &requestPath)
-    {
-        LocationConfig* bestMatch = NULL;
-        size_t bestLength = 0;
 
-        for (size_t i = 0; i < locations.size(); ++i)
-        {
-            const LocationConfig &loc = locations[i];
-
-            if (loc.path == "/") {
-                if (bestMatch == NULL) {
-                    bestMatch = const_cast<LocationConfig*>(&loc);
-                    bestLength = 1;
-                }
-            } else if (requestPath.size() >= loc.path.size() &&
-                       requestPath.compare(requestPath.size() - loc.path.size(), loc.path.size(), loc.path) == 0) {
-                if (loc.path.size() > bestLength) {
-                    bestMatch = const_cast<LocationConfig*>(&loc);
-                    bestLength = loc.path.size();
-                }
-            }
-        }
-
-        return bestMatch; 
-    }
 };
  //hada exmple kifach atkhdemi bhad fucntion
 //  ServerConfig server = servers[0];  servers = _servers de ton ConfigParser hna rh 3eyti server lightkhdmi biha lihowa lewel

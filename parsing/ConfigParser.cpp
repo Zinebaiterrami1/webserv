@@ -1,4 +1,5 @@
 #include "ConfigParser.hpp"
+#include "ServerConfig.hpp"
 #include <cstdlib>
 #include <sstream>
 #include <stdexcept>
@@ -108,7 +109,10 @@ void ConfigParser::parseLocationBlock(std::ifstream &file, ServerConfig &server,
         }
         else if (key == "cgi_pass")
         {
-            location.cgi_pass = value;
+                location.cgi_ext[location.path] = value;
+                // std::cout << "Added CGI mapping:" << std::endl;
+                // std::cout << "Extension: " << location.path << std::endl;
+                // std::cout << "Interpreter: " << value << std::endl;
         }
         else
         {

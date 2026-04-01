@@ -3,6 +3,7 @@
 
 #include <iostream>
 #include <vector>
+#include <map>
 class LocationConfig
 {
     public :
@@ -12,6 +13,7 @@ class LocationConfig
         std::string upload_path;
         bool autoindex;
         std::string cgi_pass;
+        std::map<std::string , std::string> cgi_ext;
 };
 
 #endif
