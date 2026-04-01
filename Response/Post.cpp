@@ -28,7 +28,7 @@ bool isNumber(const std::string &str){
 }
 
 std::string response::saveToFile(){
-    std::ofstream file(locationConfig::upload_path + "/upload.txt", std::ios::binary);
+    std::ofstream file(LocationConfig::upload_path + "/upload.txt", std::ios::binary);
     if(!file.is_open())
         return error(500);
     file.write(request.getBody().c_str(), request.getBody().size());
@@ -60,8 +60,8 @@ std::string getExtention(const std::string path){
 }
 
 std::string response::executeCGI(){
-    std::string ext = getFileExtension(request.getPath());//return path from URL (GET /cgi-bin/test.py HTTP/1.1) => /cgi-bin/test.py 
-    if(LocationConfig::cgi_map.find(ext) == LocationConfig::cgi_map.end())//415 Unsupported Media type
+    std::string extension = getFileExtension(request.getPath());//return path from URL (GET /cgi-bin/test.py HTTP/1.1) => /cgi-bin/test.py 
+    if(LocationConfig::cgi_map.find(extension) == LocationConfig::cgi_map.end())//415 Unsupported Media type
         return error(415);
     //start CGI process
     std::string scriptPath = LocationConfig::root + request.path();
