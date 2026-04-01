@@ -1,26 +1,37 @@
 #pragma once
 #include <iostream>
-#include "../parsing/request-parse.hpp"
-#include "../parsing/LocationConfig.hpp"
+#include <fstream>
+#include <sstream>
+#include <vector>
+#include <sys/stat.h>
+#include <algorithm> 
+#include "../includes/request-parse.hpp"
+#include "LocationConfig.hpp"
+#include "ServerConfig.hpp"
 
-class response{
-private :
-    HttpRequest req;
+class response {
+private:
+    HttpRequest request;
+    ServerConfig* serverConfig;
+    LocationConfig locationConfig;
 
-    //post 
     std::string handlePOST();
     std::string saveToFile();
     std::string executeCGI();
-    //Get
-    //Delet
 
-public :
+    std::string handleGet();
+
+    std::string handleDelete();
+
+public:
     response();
     response(const response &other);
     ~response();
 
+    void setRequest(const HttpRequest &req) { request = req; }
+    void setLocationConfig(const LocationConfig &loc) { locationConfig = loc; }
+
     std::string makeResponse();
 };
 
-
-
+std::string error(int code);
