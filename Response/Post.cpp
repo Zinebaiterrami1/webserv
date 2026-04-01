@@ -39,15 +39,15 @@ std::string response::saveToFile(){
 std::string Posterrorhandling(){
     if(!LocationConfig::allowed_methods().find("POST" == std::string::npos))
         return error(405);
-    if(!request.Content-Length)//Si le client ne met pas Content-Length → serveur ne sait pas quand s’arrêter → impossible de lire le body correctement → il renvoie 411 Length Required
+    if(!request.Content_Length)//Si le client ne met pas Content-Length → serveur ne sait pas quand s’arrêter → impossible de lire le body correctement → il renvoie 411 Length Required
         return error(411);
-    if(!isNumber(request.headers[])) //Si le client met un Content-Length qui n’est pas un nombre → serveur ne peut pas lire le body correctement → il renvoie 400 Bad Request
+    if(!isNumber(request.Content_Length)) //Si le client met un Content-Length qui n’est pas un nombre → serveur ne peut pas lire le body correctement → il renvoie 400 Bad Request
         return error(400);
-    if(request.Content-Length > MAX_BODY_SIZE) //koukou // est ce quil est tjr dans config file ?   //Si le client met
+    if(request.Content_Length > MAX_BODY_SIZE) //koukou // est ce quil est tjr dans config file ?   //Si le client met
         return error(413);
     // if(request.hasHeader("Content-Type") && !isValidContentType(request.getHeader("Content-Type"))) //Si le client met un Content-Type qui n’est pas supporté par le serveur → serveur ne peut pas traiter la requête → il renvoie 415 Unsupported Media Type
     //     return error(415);
-    if(request.body().size() != request.headers("Content-Length")) //incomplet body or body to long 
+    if(request.body().size() != stoi(request.Content_Length) //incomplet body or body to long 
         return error(400);
     return "";
 }
@@ -60,17 +60,17 @@ std::string getExtention(const std::string path){
 }
 
 std::string response::executeCGI(){
-    std::string extension = getFileExtension(request.getPath());//return path from URL (GET /cgi-bin/test.py HTTP/1.1) => /cgi-bin/test.py 
-    if(LocationConfig::cgi_map.find(extension) == LocationConfig::cgi_map.end())//415 Unsupported Media type
+    std::string extension = getFileExtension(request.path());//return path from URL (GET /cgi-bin/test.py HTTP/1.1) => /cgi-bin/test.py 
+    if(LocationConfig::cgi_ext.find(extension) == LocationConfig::cgi_map.end())//415 Unsupported Media type
         return error(415);
     //start CGI process
     std::string scriptPath = LocationConfig::root + request.path();
     //set environment variables
-    setenv("REQUEST_METHOD", request.getMethod().c_str(), 1);  
-    setenv("CONTENT_LENGTH", request.getHeader("Content-Length").c_str(), 1);
-    setenv("CONTENT_TYPE", request.getHeader("Content-Type").c_str(), 1);
+    setenv("REQUEST_METHOD", request.method().c_str(), 1);  
+    setenv("CONTENT_LENGTH", request.Content_Length.c_str(), 1);
+    setenv("CONTENT_TYPE", request.Content_type.c_str(), 1);
+    std::string cgiPath = LocationConfig::cgi_ext[extension];
     //execute CGI script and capture output 
-        std::string cgiPath = LocationConfig::cgi_map[ext];
         
 
 
