@@ -9,6 +9,7 @@ HttpRequestParser::HttpRequestParser()
     req.headers.clear();
     req.parsed = false;
     req.content_length = "";
+    req.content_type = "";
 }
 
 HttpRequestParser::~HttpRequestParser() {}
@@ -170,16 +171,20 @@ bool HttpRequestParser::parseRequest(std::string& raw)
             key = line.substr(0, colon);
             value = line.substr(colon + 2);
             req.headers[key] = value;
-            if(key == "Content-Length")
+            if(key == "Content-Length" || key == "content-length" || key == "CONTENT-LENGTH")
                 req.content_length = value;
             else
                 req.content_length = "";
-            std::cout << "sdffdsf" << req.content_length ;
+            if(key == "Content-Type")
+                req.content_type = value;
+            else
+                req.content_type = "";
         }
         if(LineEnd == std::string::npos)
             break;
         start = LineEnd + 2; //jump past \r\n to next line
     }
+    std::cout << "---->" << req.content_type;
     std::string bytesBody;
     std::string chunked;
     std::string chunked_len;

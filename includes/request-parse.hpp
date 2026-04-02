@@ -14,6 +14,7 @@ struct HttpRequest
     std::string body;
     bool parsed;
     std::string content_length;
+    std::string content_type;
 };
 
 enum ParseState
