@@ -1,11 +1,11 @@
 #pragma once
 #include <iostream>
-#include "../includes/request-parse.hpp"
-#include "../parsing/LocationConfig.hpp"
+#include "request-parse.hpp"
+#include "LocationConfig.hpp"
 
 class response{
 private :
-    HttpRequest request;
+    HttpRequestParser request;
 
     //post 
     std::string handlePOST();
