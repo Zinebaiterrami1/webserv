@@ -13,17 +13,6 @@ struct HttpRequest
     std::map<std::string, std::string> headers;
     std::string body;
     bool parsed;
-    std::string content_length;
-};
-
-enum ParseState
-{
-    METHOD,
-    PATH,
-    VERSION,
-    READING_HEADERS,
-    READING_BODY,
-    DONE
 };
 
 class HttpRequestParser
@@ -44,7 +33,7 @@ class HttpRequestParser
         std::map<std::string, std::string> getHeader() const;
         std::string getBody() const;
         // bool isParsed() const;
-
+        std::string getValue(std::string key) const;
         //Debug
         void print();
 

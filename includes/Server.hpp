@@ -22,7 +22,6 @@ struct Connection
     int fd;
     std::string buffer;
     HttpRequestParser request;
-    ParseState state;
     bool request_parsed;
     Connection();
     Connection(int fd);

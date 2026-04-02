@@ -1,4 +1,3 @@
-# include "../includes/Client.hpp"
 
 std::string Client::generateResponse(Connection& conn)
 {
