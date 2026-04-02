@@ -11,7 +11,7 @@
 
 class response {
 private:
-    HttpRequest request;
+    HttpRequestParser request;
     ServerConfig* serverConfig;
     LocationConfig locationConfig;
 
