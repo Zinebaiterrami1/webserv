@@ -8,8 +8,6 @@ HttpRequestParser::HttpRequestParser()
     req.body = "";
     req.headers.clear();
     req.parsed = false;
-    req.content_length = "";
-    req.content_type = "";
 }
 
 HttpRequestParser::~HttpRequestParser() {}
@@ -49,6 +47,18 @@ std::map<std::string, std::string> HttpRequestParser::getHeader() const
         mapHeader[it->first] = it->second;
     }
     return mapHeader;
+}
+
+std::string HttpRequestParser::getValue(std::string key) const
+{
+    std::map<std::string, std::string> mapHeader = getHeader();
+    std::string value = "";
+    std::map<std::string, std::string>::const_iterator it = mapHeader.find(key);
+    if(it != mapHeader.end())
+        value = it->second;
+    else
+        value = "";
+    return value;
 }
 
 std::string HttpRequestParser::getBody() const
@@ -171,20 +181,11 @@ bool HttpRequestParser::parseRequest(std::string& raw)
             key = line.substr(0, colon);
             value = line.substr(colon + 2);
             req.headers[key] = value;
-            if(key == "Content-Length" || key == "content-length" || key == "CONTENT-LENGTH")
-                req.content_length = value;
-            else
-                req.content_length = "";
-            if(key == "Content-Type")
-                req.content_type = value;
-            else
-                req.content_type = "";
         }
         if(LineEnd == std::string::npos)
             break;
         start = LineEnd + 2; //jump past \r\n to next line
     }
-    std::cout << "---->" << req.content_type;
     std::string bytesBody;
     std::string chunked;
     std::string chunked_len;
@@ -224,6 +225,8 @@ bool HttpRequestParser::parseRequest(std::string& raw)
             }
             //now i have byte from content lenght
         }
+        std::string value = getValue("User-Agent");
+        std::cout << "value of the key : " << value << std::endl;
         if(chunked == "chunked")
         {
             size_t body_pos = start_body;
