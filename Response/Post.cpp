@@ -71,7 +71,9 @@ std::string response::executeCGI(){
     setenv("CONTENT_TYPE", request.getValue("Content_type").c_str(), 1);
     std::string cgiPath = LocationConfig::cgi_ext[extension];
     //execute CGI script and capture output 
+    int fd[2];
     
+    pipe()
 
 
 
@@ -82,7 +84,7 @@ std::string response::handlePOST(){
     std::string errorResponse = Posterrorhandling();
     if(errorResponse != "")
         return errorResponse;
-    if(Locationonfig::cgi_pass != "")
+    if(Locationonfig::cgi_pas(s != "")//(hasCGI(reuest.getPath))//???
         return executeCGI();
     return saveToFile();
 }
