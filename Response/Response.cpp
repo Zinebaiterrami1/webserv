@@ -1,23 +1,34 @@
 #include "Response.hpp"
 
 
-std::string response::makeResponse(){
-    if(request.method == "POST")
-       return handlePOST();
-    else if(request.method == "GET")
-        return handleGet();
-    // if(req.methode == Delet)
-    //     hendelDelet();
-    return "";
+#include "Response.hpp"
+
+std::string error(int code) {
+    switch (code) {
+        case 400: return "HTTP/1.1 400 Bad Request\r\nContent-Length: 0\r\n\r\n";
+        case 403: return "HTTP/1.1 403 Forbidden\r\nContent-Length: 0\r\n\r\n";
+        case 404: return "HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\n\r\n";
+        case 405: return "HTTP/1.1 405 Method Not Allowed\r\nContent-Length: 0\r\n\r\n";
+        case 500: return "HTTP/1.1 500 Internal Server Error\r\nContent-Length: 0\r\n\r\n";
+        case 501: return "HTTP/1.1 501 Not Implemented\r\nContent-Length: 0\r\n\r\n";
+        default:  return "HTTP/1.1 400 Bad Request\r\nContent-Length: 0\r\n\r\n";
+    }
 }
 
-response& response::operator=(const response& other)
-{
-    if(this != &other)
-    {
-        request = other.request;
-        serverConfig = other.serverConfig;
-        locationConfig = other.locationConfig;
-    }
-    return *this;
+std::string response::handlePOST() {
+    return error(501);
 }
+
+std::string response::makeResponse() {
+    std::string method = request.getMethod();
+
+    if (method == "GET")
+        return handleGet();
+    else if (method == "DELETE")
+        return handleDelete();
+    // else if (method == "POST")
+    //     return handlePOST();
+
+    return error(405);
+}
+

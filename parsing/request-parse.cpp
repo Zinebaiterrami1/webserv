@@ -225,8 +225,6 @@ bool HttpRequestParser::parseRequest(std::string& raw)
             }
             //now i have byte from content lenght
         }
-        std::string value = getValue("User-Agent");
-        std::cout << "value of the key : " << value << std::endl;
         if(chunked == "chunked")
         {
             size_t body_pos = start_body;
