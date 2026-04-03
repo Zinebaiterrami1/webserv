@@ -23,16 +23,9 @@ private:
     std::string handleDelete();
 
 public:
-    response();
-    response(const response &other);
-    ~response();
 
-    void setRequest(const HttpRequestParser &reqParser) {
-        request = reqParser;
-    }
-
-    void setLocationConfig(const LocationConfig &loc) { locationConfig = loc; }
-
+    void setRequest(const HttpRequestParser &reqParser);
+    void setLocationConfig(const LocationConfig &loc);
     std::string makeResponse();
 };
 
