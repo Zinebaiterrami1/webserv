@@ -64,11 +64,9 @@ std::string response::handleGet() {
     else if (fullPath.find(".png") != std::string::npos) contentType = "image/png";
     else if (fullPath.find(".jpg") != std::string::npos || fullPath.find(".jpeg") != std::string::npos)
         contentType = "image/jpeg";
-
     std::stringstream ss;
     ss << body.size();
     std::string contentLength = ss.str();
-
     return "HTTP/1.1 200 OK\r\n"
            "Content-Type: " + contentType + "\r\n"
            "Content-Length: " + contentLength + "\r\n"
