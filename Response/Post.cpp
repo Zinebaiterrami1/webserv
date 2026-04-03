@@ -77,7 +77,6 @@ std::string response::executeCGI(){
     
 
 
-
     return "HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n";
 }
 
