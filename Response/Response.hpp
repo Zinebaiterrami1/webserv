@@ -20,7 +20,6 @@ private:
     std::string executeCGI();
 
     std::string handleGet();
-
     std::string handleDelete();
 
 public:
@@ -28,7 +27,10 @@ public:
     response(const response &other);
     ~response();
 
-    void setRequest(const HttpRequest &req) { request = req; }
+    void setRequest(const HttpRequestParser &reqParser) {
+        request = reqParser;
+    }
+
     void setLocationConfig(const LocationConfig &loc) { locationConfig = loc; }
 
     std::string makeResponse();
