@@ -72,9 +72,9 @@ std::string response::executeCGI(){
     std::string cgiPath = LocationConfig::cgi_ext[extension];
     //execute CGI script and capture output 
     int fd[2];
+    pipe(fd);
+    int pid = fork();
     
-    pipe()
-
 
 
     return "HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n";
