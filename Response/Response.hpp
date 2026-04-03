@@ -11,7 +11,7 @@
 
 class response {
 private:
-    HttpRequestParser request;
+    HttpRequest request;
     ServerConfig* serverConfig;
     LocationConfig locationConfig;
 
@@ -27,7 +27,7 @@ public:
     response();
     response(const response &other);
     ~response();
-
+    response& operator=(const response& other);
     void setRequest(const HttpRequest &req) { request = req; }
     void setLocationConfig(const LocationConfig &loc) { locationConfig = loc; }
 

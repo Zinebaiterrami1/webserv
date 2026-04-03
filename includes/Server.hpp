@@ -15,6 +15,7 @@
 #include "../parsing/ServerConfig.hpp"
 #include "../includes/request-parse.hpp"
 #include "../includes/Client.hpp"
+#include "../Response/Response.hpp"
 
 //Struct to hold client connection data
 struct Connection

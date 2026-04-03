@@ -174,7 +174,7 @@ void Server::handleClient(int fd)
 {
     std::vector<char> buffer(4096); // Allocate a buffer of 1024 bytes
     ssize_t byte_received = recv(fd, buffer.data(), buffer.size(), 0);
-    Client client;
+    response Response;
 
     if(byte_received == -1)
     {
@@ -247,8 +247,7 @@ void Server::handleClient(int fd)
 
             
             //generate response based on parsed data
-            // Client client;
-            std::string response = client.generateResponse(connections[fd]);
+            std::string response = Response.makeResponse();
             //send response
             send(fd, response.c_str(), response.length(), 0);
             
