@@ -15,6 +15,15 @@ std::string error(int code) {
     }
 }
 
+void response::setRequest(const HttpRequestParser &reqParser) {
+    request = reqParser;
+}
+
+void response::setLocationConfig(const LocationConfig &loc) {
+     locationConfig = loc; 
+}
+
+
 std::string response::handlePOST() {
     return error(501);
 }
