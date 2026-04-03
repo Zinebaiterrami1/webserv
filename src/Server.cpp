@@ -244,7 +244,15 @@ void Server::handleClient(int fd)
 
             // After parsing, you might want to keep the buffer for pipelined requests
             // or clear it if connection will close
-
+            LocationConfig locationconfig;
+            Response.setRequest(connections[fd].request);
+            if (!data.locations.empty())
+            {
+                Response.setLocationConfig(data.locations[0]);
+            }
+            std::cout << "Location root: " << data.locations[0].root << std::endl;
+            std::cout << "Used root: " << locationconfig.root << std::endl;
+            Response.setConfig(data);
             
             //generate response based on parsed data
             std::string response = Response.makeResponse();

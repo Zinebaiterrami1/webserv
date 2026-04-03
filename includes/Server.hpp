@@ -16,6 +16,7 @@
 #include "../includes/request-parse.hpp"
 #include "../includes/Client.hpp"
 #include "../Response/Response.hpp"
+# include "../parsing/LocationConfig.hpp"
 
 //Struct to hold client connection data
 struct Connection

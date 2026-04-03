@@ -12,7 +12,7 @@
 class response {
 private:
     HttpRequestParser request;
-    ServerConfig* serverConfig;
+    const ServerConfig* serverConfig; //change add const
     LocationConfig locationConfig;
 
     std::string handlePOST();
@@ -23,9 +23,11 @@ private:
     std::string handleDelete();
 
 public:
+    response() : serverConfig(NULL) {} //constractor
 
     void setRequest(const HttpRequestParser &reqParser);
     void setLocationConfig(const LocationConfig &loc);
+    void setConfig(const ServerConfig &serverconfig); //channge
     std::string makeResponse();
 };
 
