@@ -16,6 +16,7 @@
 #include "../includes/request-parse.hpp"
 #include "../includes/Client.hpp"
 #include "../Response/Response.hpp"
+# include "../parsing/LocationConfig.hpp"
 
 //Struct to hold client connection data
 struct Connection
@@ -62,7 +63,7 @@ class Server
         void acceptClient(int server_fd);
         void handleClient(int fd);
         void removeClient(int fd);
-
+        LocationConfig* findLocation(const std::string& path, std::vector<LocationConfig>& locations);
         // Getters
         int getServerFd() const { return _server_fd; }
 };

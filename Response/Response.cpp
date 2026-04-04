@@ -1,8 +1,5 @@
 #include "Response.hpp"
 
-
-#include "Response.hpp"
-
 std::string error(int code) {
     switch (code) {
         case 400: return "HTTP/1.1 400 Bad Request\r\nContent-Length: 0\r\n\r\n";
@@ -23,6 +20,10 @@ void response::setLocationConfig(const LocationConfig &loc) {
      locationConfig = loc; 
 }
 
+void response::setConfig(const ServerConfig &config)
+{
+    serverConfig = &config; //new method
+}
 
 std::string response::handlePOST() {
     return error(501);
