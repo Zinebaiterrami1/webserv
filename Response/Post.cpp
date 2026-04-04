@@ -59,9 +59,10 @@ std::string getExtention(const std::string path){
     return path.substr(pos);
 }
 
+
 std::string response::executeCGI(){
     std::string extension = getFileExtension(request.getPath());//return path from URL (GET /cgi-bin/test.py HTTP/1.1) => /cgi-bin/test.py 
-    if(LocationConfig::cgi_ext.find(extension) == LocationConfig::cgi_map.end())//415 Unsupported Media type
+    if(LocationConfig::cgi_ext.find(extension) == LocationConfig::cgi_ext.end())//415 Unsupported Media type
         return error(415);
     //start CGI process
     std::string scriptPath = LocationConfig::root + request.getPath();
@@ -72,13 +73,27 @@ std::string response::executeCGI(){
     std::string cgiPath = LocationConfig::cgi_ext[extension];
     //execute CGI script and capture output 
     int fd[2];
+    int fd2[2];
     pipe(fd);
+    pipe(fd2);
     int pid = fork();
-    
 
+    write(fd[0],response.getBody(), response.getBody().size());
+    if(pid == 0){
+        close(fd[1]);
+        dup(fd[0], STDIN_FILNO);
+        close(fd2[0]);
+        dup(fd2[1], STDOUT_FILNO);
+        std::string args[3] = {cgiPath, scriptPath, NULL};
+        execvp(cgiPath, args);//PATH name , args, env;
+    }
+    waitpid(pid);
+    //construire;
+    
 
     return "HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n";
 }
+
 
 std::string response::handlePOST(){
     std::string errorResponse = Posterrorhandling();
