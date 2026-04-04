@@ -248,10 +248,10 @@ void Server::handleClient(int fd)
             Response.setRequest(connections[fd].request);
             if (!data.locations.empty())
             {
-                Response.setLocationConfig(data.locations[0]);
+                locationconfig = *findLocation(connections[fd].request.getPath(), data.locations);
+                Response.setLocationConfig(locationconfig);
             }
-            std::cout << "Location root: " << data.locations[0].root << std::endl;
-            std::cout << "Used root: " << locationconfig.root << std::endl;
+            std::cout << "location root " << data.root << std::endl; 
             Response.setConfig(data);
             
             //generate response based on parsed data
@@ -286,3 +286,44 @@ void Server::removeClient(int fd)
 }
 
 Server::~Server() {}
+
+LocationConfig* Server::findLocation(const std::string& path, std::vector<LocationConfig>& locations)
+{
+    // Find the best matching location (longest matching prefix)
+    LocationConfig* bestMatch = NULL;
+    size_t bestMatchLen = 0;
+    
+    for (size_t i = 0; i < locations.size(); i++) {
+        if (path.find(locations[i].path) == 0) { // Path starts with location path
+            if (locations[i].path.length() > bestMatchLen) {
+                bestMatchLen = locations[i].path.length();
+                bestMatch = &locations[i];
+            }
+        }
+    }
+    return bestMatch;
+}
+
+/*
+Option 2: Let Response handle location matching internally
+Modify Response to accept the full ConfigParser data and find the right location itself.
+
+For your multiplexing code specifically:
+Your handleClient() is doing too much. It should:
+
+Read data
+
+Parse when complete
+
+Then pass request + config to Response handler
+
+The Response handler should be responsible for:
+
+Finding the correct location based on request path
+
+Building the response using that location's config
+
+Returning the HTTP response string
+
+
+*/
