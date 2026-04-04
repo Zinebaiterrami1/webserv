@@ -7,8 +7,8 @@ Server::Server() : data()
     
 }
 
-Connection::Connection() : fd(-1), buffer(""){}
-Connection::Connection(int fd) : fd(fd) , request_parsed(false) {};
+Connection::Connection() : fd(-1), buffer(""), response(""), bytes_sent(0), request_parsed(false) {}
+Connection::Connection(int fd) : fd(fd), buffer(""), response(""), bytes_sent(0), request_parsed(false) {}
 
 void Server::initSockets()
 {
@@ -104,6 +104,7 @@ void Server::runSockets()
             {
                 handleClient(events[i].data.fd);
             }
+            //handlewrite, 
         }
     }
 }
@@ -253,10 +254,16 @@ void Server::handleClient(int fd)
             }
             Response.setConfig(data);
             
-            //generate response based on parsed data
-            std::string response = Response.makeResponse();
-            //send response
-            send(fd, response.c_str(), response.length(), 0);
+            // //generate response based on parsed data
+            // std::string response = Response.makeResponse();
+            connections[fd].response = Response.makeResponse();
+            connections[fd].bytes_sent = 0;
+            struct epoll_event ev;
+            ev.events = EPOLLOUT; //Ready to read
+            ev.data.fd = fd; //Attach FD for identification
+            epoll_ctl(_epoll_fd, EPOLL_CTL_ADD, fd, &ev);
+            // //send response
+            // send(fd, response.c_str(), response.length(), 0);
             
             //check if connection should close
             std::map<std::string, std::string> headers = connections[fd].request.getHeader();

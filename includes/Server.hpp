@@ -22,8 +22,10 @@
 struct Connection
 {
     int fd;
-    std::string buffer;
     HttpRequestParser request;
+    std::string buffer;      // incoming request buffer
+    std::string response;    // outgoing response buffer
+    size_t bytes_sent;       // track how much of response has been sent
     bool request_parsed;
     Connection();
     Connection(int fd);
