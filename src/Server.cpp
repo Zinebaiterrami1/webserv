@@ -251,7 +251,6 @@ void Server::handleClient(int fd)
                 locationconfig = *findLocation(connections[fd].request.getPath(), data.locations);
                 Response.setLocationConfig(locationconfig);
             }
-            std::cout << "location root " << data.root << std::endl; 
             Response.setConfig(data);
             
             //generate response based on parsed data
