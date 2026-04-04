@@ -6,10 +6,12 @@
 #include <errno.h> 
 
 std::string response::handleGet() {
+        std::cout << "Location root: " << locationConfig.root << std::endl;
+
     if (request.getMethod() != "GET")
         return error(405);
 
-    std::string fullPath = serverConfig->root;
+    std::string fullPath = locationConfig.root;
     std::string reqPath = request.getPath();
 
     if (reqPath == "/") {
