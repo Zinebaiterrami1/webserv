@@ -12,7 +12,7 @@ std::string getStatusMessage(int code){
     }
 }
 
-str::string error(int code){
+std::string error(int code){
     // return "HTTP/1.1 " + std::to_string(code) + " " + getStatusMessage(code) + "\r\n\r\n";
     if(code == 405)
         return "HTTP/1.1 405 Methode Not Allowed\r\nAllow: " + LocationConfig::allowed_methods() + "\r\nContent-Length: 0\r\n\r\n";
@@ -64,34 +64,58 @@ std::string response::executeCGI(){
     std::string extension = getFileExtension(request.getPath());//return path from URL (GET /cgi-bin/test.py HTTP/1.1) => /cgi-bin/test.py 
     if(LocationConfig::cgi_ext.find(extension) == LocationConfig::cgi_ext.end())//415 Unsupported Media type
         return error(415);
-    //start CGI process
+
     std::string scriptPath = LocationConfig::root + request.getPath();
-    //set environment variables
-    setenv("REQUEST_METHOD", request.getMethod().c_str(), 1);  
-    setenv("CONTENT_LENGTH", request.getValue("Content_Length").c_str(), 1);
-    setenv("CONTENT_TYPE", request.getValue("Content_type").c_str(), 1);
     std::string cgiPath = LocationConfig::cgi_ext[extension];
-    //execute CGI script and capture output 
-    int fd[2];
-    int fd2[2];
-    pipe(fd);
-    pipe(fd2);
-    int pid = fork();
 
-    write(fd[0],response.getBody(), response.getBody().size());
+    //set environment variables
+    std::string m = "REQUEST_METHOD=" + request.getMethod();
+    std::string l = "CONTENT_LENGTH=" + request.getValue("Content_Length");
+    std::string t = "CONTENT_TYPE=" + request.getValue("Content_Type");// est ce quil va fonctionne si je change le nom
+    char *env[4];
+    env[0] = m.c_str();
+    env[1] = l.c_str();
+    env[2] = t.c_str();
+    env[3] = NULL;
+
+    char *args[3];
+    args[0] = cgiPath.c_str(); 
+    args[1] = scriptPath.c_str(); 
+    args[2] = NULL;
+
+    int in_pipe[2];
+    int out_pipe[2];
+    pipe(in_pipe);
+    pipe(out_pipe);
+    pid_t pid = fork();
+    if(pid < 0)
+        return error(500);
     if(pid == 0){
-        close(fd[1]);
-        dup(fd[0], STDIN_FILNO);
-        close(fd2[0]);
-        dup(fd2[1], STDOUT_FILNO);
-        std::string args[3] = {cgiPath, scriptPath, NULL};
-        execvp(cgiPath, args);//PATH name , args, env;
+        close(in_pipe[1]);
+        dup2(in_pipe[0], STDIN_FILENO);
+        close(out_pipe[0]);
+        dup2(out_pipe[1], STDOUT_FILENO);
+        
+        execve(cgiPath.c_str(), args, env);//PATH name , args, env;
     }
-    waitpid(pid);
-    //construire;
-    
 
-    return "HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n";
+    close(in_pipe[0]);
+    close(out_pipe[1]);
+
+    std::string body = request.getBody();
+    write(in_pipe[1], body.c_str(), body.size());
+    close(in_pipe[1]);
+    //construire la repense ;
+    char buffer[1000];
+    std::string output;
+    int bytes;
+    while((bytes = read(out_pipe[0], buffer, sizeof(buffer))) > 0)
+    output.append(buffer, bytes);
+
+    close(out_pipe[0]);
+    waitpid(pid, NULL, 0);
+
+    return "HTTP/1.1 200 OK\r\n" + output;
 }
 
 
