@@ -6,7 +6,7 @@ std::string response::handleGet() {
         return error(405);
 
     std::string fullPath = locationConfig.root;
-    std::cout << "Location root 1: " << locationConfig.root << std::endl;
+    std::cout << "Location root 1é: " << locationConfig.root << std::endl;
 
     std::string reqPath = request.getPath();
 
