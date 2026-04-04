@@ -107,6 +107,10 @@ void ConfigParser::parseLocationBlock(std::ifstream &file, ServerConfig &server,
         {
             location.upload_path = value;
         }
+        else if (key == "root")
+        {
+            location.root = value;
+        }
         else if (key == "cgi_pass")
         {
                 location.cgi_ext[location.path] = value;
@@ -128,7 +132,7 @@ void ConfigParser::parseServerBlock(std::ifstream &file)
 
     bool listenSet = false;
     bool serverNameSet = false;
-    bool rootSet = false;
+    // bool rootSet = false;
     bool indexSet = false;
 
     while (std::getline(file, line))
@@ -173,12 +177,6 @@ void ConfigParser::parseServerBlock(std::ifstream &file)
             if (serverNameSet) throw std::runtime_error("server_name duplicated");
             server.server_name = value;
             serverNameSet = true;
-        }
-        else if (key == "root")
-        {
-            if (rootSet) throw std::runtime_error("root duplicated");
-            server.root = value;
-            rootSet = true;
         }
         else if (key == "index")
         {

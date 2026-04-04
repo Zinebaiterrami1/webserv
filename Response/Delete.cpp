@@ -11,7 +11,7 @@ std::string response::handleDelete() {
                   "DELETE") == locationConfig.allowed_methods.end())
         return error(405);
 
-    std::string fullPath = serverConfig->root;
+    std::string fullPath = locationConfig.root;
     std::string path = request.getPath();
 
     if (path[0] != '/')
