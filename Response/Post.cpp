@@ -27,8 +27,8 @@ bool isNumber(const std::string &str){
     return true;
 }
 
-std::string saveToFile(response &rsp){
-    std::ofstream file(rsp.getLocation()::upload_path + "/upload.txt", std::ios::binary);
+std::string saveToFile(request &request){
+    std::ofstream file(request.getLocation().upload_path() + "/upload.txt", std::ios::binary);
     if(!file.is_open())
         return error(500);
     file.write(request.getBody().c_str(), request.getBody().size());
@@ -36,8 +36,8 @@ std::string saveToFile(response &rsp){
     return "HTTP/1.1 201 Created OK\r\nContent-Length: 0\r\n\r\n";
 }
 
-std::string Posterrorhandling(response &rsp){
-    if(!rsp.getLocation()::allowed_methods().find("POST") == std::string::npos)
+std::string Posterrorhandling(request &request){
+    if(request.getLocation().allowed_methods().find("POST") == std::string::npos)
         return error(405);
     if(!request.getValue("Content-Length"))//Si le client ne met pas Content-Length → serveur ne sait pas quand s’arrêter → impossible de lire le body correctement → il renvoie 411 Length Required
         return error(411);
@@ -73,14 +73,14 @@ std::string response::executeCGI(){
     std::string l = "CONTENT_LENGTH=" + request.getValue("Content_Length");
     std::string t = "CONTENT_TYPE=" + request.getValue("Content_Type");// est ce quil va fonctionne si je change le nom
     char *env[4];
-    env[0] = m.c_str();
-    env[1] = l.c_str();
-    env[2] = t.c_str();
+    env[0] = (char*)m.c_str();//car .c_str return const char* et execve atond char* ;
+    env[1] = (char*)l.c_str();
+    env[2] = (char*)t.c_str();
     env[3] = NULL;
 
     char *args[3];
-    args[0] = cgiPath.c_str(); 
-    args[1] = scriptPath.c_str(); 
+    args[0] = (char*)cgiPath.c_str(); 
+    args[1] = (char*)scriptPath.c_str(); 
     args[2] = NULL;
 
     int in_pipe[2];
@@ -92,7 +92,7 @@ std::string response::executeCGI(){
         return error(500);
     if(pid == 0){
         close(in_pipe[1]);
-        dup2(in_pipe[0], STDIN_FILENO);
+        dup2(in_pipe[0], STDIN_FILENO);// seul dup2 peut remplace stdin out
         close(out_pipe[0]);
         dup2(out_pipe[1], STDOUT_FILENO);
         
@@ -120,17 +120,13 @@ std::string response::executeCGI(){
     return "HTTP/1.1 200 OK\r\n" + output;
 }
 
-bool hasCGI(std::string path){
-
-}
-
 std::string response::handlePOST(){
-    response rsp;
+
     std::string errorResponse = Posterrorhandling(rsp);
     if(!errorResponse.empty())
         return errorResponse;
-    if(hasCGI(reuest.getPath()))//???
-        return executeCGI(rsp);
-    return saveToFile(rsp);
+    if(!getExtension(getPath().empty()))//???
+        return executeCGI(request);
+    return saveToFile(request);
 }
 

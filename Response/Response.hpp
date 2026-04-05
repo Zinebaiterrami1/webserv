@@ -30,6 +30,7 @@ public:
     void setConfig(const ServerConfig &serverconfig); //channge
     std::string error(int code);
     LocationConfig &getLocation()const;
+    HttpRequestParser &getRequest()const;
     std::string makeResponse();
 };
 

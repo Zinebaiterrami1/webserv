@@ -29,6 +29,10 @@ LocationConfig &response::getLocation()const {
     return locationConfig;
 }
 
+HttpRequestParser &response::getRequest()const {
+    return request;
+}
+
 std::string response::handlePOST() {
     return error(501);
 }
