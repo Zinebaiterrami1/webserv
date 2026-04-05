@@ -100,9 +100,15 @@ void Server::runSockets()
             {
                 acceptClient(_server_fd);
             }
-            else
-            {
+            // else
+            // {
+            //     handleClient(events[i].data.fd);
+            // }
+            if(events[i].events & EPOLLIN) {
                 handleClient(events[i].data.fd);
+            }
+            if(events[i].events & EPOLLOUT) {
+                handleWrite(events[i].data.fd);
             }
             //handlewrite, 
         }
@@ -259,23 +265,11 @@ void Server::handleClient(int fd)
             connections[fd].response = Response.makeResponse();
             connections[fd].bytes_sent = 0;
             struct epoll_event ev;
-            ev.events = EPOLLOUT; //Ready to read
+            ev.events = EPOLLOUT | EPOLLRDHUP;
             ev.data.fd = fd; //Attach FD for identification
-            epoll_ctl(_epoll_fd, EPOLL_CTL_ADD, fd, &ev);
+            epoll_ctl(_epoll_fd, EPOLL_CTL_MOD, fd, &ev);
             // //send response
             // send(fd, response.c_str(), response.length(), 0);
-            
-            //check if connection should close
-            std::map<std::string, std::string> headers = connections[fd].request.getHeader();
-            std::map<std::string, std::string>::const_iterator it = headers.find("Connection");
-            if(it !=  headers.end() && it->second == "keep-alive")
-            {
-                // Clear buffer but keep connection open for next request
-                connections[fd].buffer.clear();
-                connections[fd].request_parsed = false;
-            }
-            else
-                removeClient(fd);
         }
     }
 }
@@ -308,6 +302,57 @@ LocationConfig* Server::findLocation(const std::string& path, std::vector<Locati
         }
     }
     return bestMatch;
+}
+
+bool Server::shouldCloseConnection(const Connection& conn)
+{
+    std::string version = conn.request.getVersion();
+    std::string connectionValue = conn.request.getValue("Connection");
+
+    std::transform(connectionValue.begin(), connectionValue.end(), connectionValue.begin(), ::tolower);
+
+    if (version == "HTTP/1.1")
+        return connectionValue == "close";
+
+    if (version == "HTTP/1.0")
+        return connectionValue != "keep-alive";
+
+    return true;
+}
+
+void Server::handleWrite(int fd) {
+    Connection& conn = connections[fd];
+    size_t remaining = conn.response.size() - conn.bytes_sent;
+    
+    ssize_t sent = send(fd, conn.response.c_str() + conn.bytes_sent, remaining, 0);
+    
+    if (sent == -1) {
+        if (errno != EAGAIN && errno != EWOULDBLOCK) {
+            removeClient(fd);  // Error
+        }
+        return;  // Try again later
+    }
+    
+    conn.bytes_sent += sent;
+    
+    if (conn.bytes_sent >= conn.response.size()) {
+        // Response fully sent
+        if (shouldCloseConnection(conn)) {
+            removeClient(fd);
+        } else {
+            // Back to reading
+            struct epoll_event ev;
+            ev.events = EPOLLIN | EPOLLRDHUP;
+            ev.data.fd = fd;
+            epoll_ctl(_epoll_fd, EPOLL_CTL_MOD, fd, &ev);
+            
+            // Clear for next request
+            conn.buffer.clear();
+            conn.response.clear();
+            conn.bytes_sent = 0;
+            conn.request_parsed = false;
+        }
+    }
 }
 
 /*

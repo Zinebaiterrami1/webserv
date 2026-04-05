@@ -66,8 +66,11 @@ class Server
         void handleClient(int fd);
         void removeClient(int fd);
         LocationConfig* findLocation(const std::string& path, std::vector<LocationConfig>& locations);
+        bool shouldCloseConnection(const Connection& conn);
         // Getters
         int getServerFd() const { return _server_fd; }
+
+       void handleWrite(int fd);
 };
 
 /*
