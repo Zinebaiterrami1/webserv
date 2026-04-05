@@ -12,7 +12,7 @@ std::string getStatusMessage(int code){
     }
 }
 
-std::string error(int code){
+std::string response::error(int code){
     // return "HTTP/1.1 " + std::to_string(code) + " " + getStatusMessage(code) + "\r\n\r\n";
     if(code == 405)
         return "HTTP/1.1 405 Methode Not Allowed\r\nAllow: " + LocationConfig::allowed_methods() + "\r\nContent-Length: 0\r\n\r\n";
@@ -27,17 +27,17 @@ bool isNumber(const std::string &str){
     return true;
 }
 
-std::string response::saveToFile(){
-    std::ofstream file(LocationConfig::upload_path + "/upload.txt", std::ios::binary);
+std::string saveToFile(response &rsp){
+    std::ofstream file(rsp.getLocation()::upload_path + "/upload.txt", std::ios::binary);
     if(!file.is_open())
         return error(500);
     file.write(request.getBody().c_str(), request.getBody().size());
     file.close();
-    return "HTTP/1.1 201 OK\r\nContent-Length: 0\r\n\r\n";
+    return "HTTP/1.1 201 Created OK\r\nContent-Length: 0\r\n\r\n";
 }
 
-std::string Posterrorhandling(){
-    if(!LocationConfig::allowed_methods().find("POST" == std::string::npos))
+std::string Posterrorhandling(response &rsp){
+    if(!rsp.getLocation()::allowed_methods().find("POST") == std::string::npos)
         return error(405);
     if(!request.getValue("Content-Length"))//Si le client ne met pas Content-Length → serveur ne sait pas quand s’arrêter → impossible de lire le body correctement → il renvoie 411 Length Required
         return error(411);
@@ -47,12 +47,12 @@ std::string Posterrorhandling(){
         return error(413);
     // if(request.hasHeader("Content-Type") && !isValidContentType(request.getHeader("Content-Type"))) //Si le client met un Content-Type qui n’est pas supporté par le serveur → serveur ne peut pas traiter la requête → il renvoie 415 Unsupported Media Type
     //     return error(415);
-    if(request.getBody().size() != stoi(request.getValue("Content-Length")) //incomplet body or body to long 
+    if(request.getBody().size() != stoi(request.getValue("Content-Length"))) //incomplet body or body to long 
         return error(400);
     return "";
 }
 
-std::string getExtention(const std::string path){
+std::string getExtension(const std::string path){
     size_t pos = path.find_last_of(".");
     if(pos == std::string::npos)
         return "";
@@ -61,7 +61,7 @@ std::string getExtention(const std::string path){
 
 
 std::string response::executeCGI(){
-    std::string extension = getFileExtension(request.getPath());//return path from URL (GET /cgi-bin/test.py HTTP/1.1) => /cgi-bin/test.py 
+    std::string extension = getExtension(request.getPath());//return path from URL (GET /cgi-bin/test.py HTTP/1.1) => /cgi-bin/test.py 
     if(LocationConfig::cgi_ext.find(extension) == LocationConfig::cgi_ext.end())//415 Unsupported Media type
         return error(415);
 
@@ -97,6 +97,7 @@ std::string response::executeCGI(){
         dup2(out_pipe[1], STDOUT_FILENO);
         
         execve(cgiPath.c_str(), args, env);//PATH name , args, env;
+        exit(1);
     }
 
     close(in_pipe[0]);
@@ -109,8 +110,9 @@ std::string response::executeCGI(){
     char buffer[1000];
     std::string output;
     int bytes;
-    while((bytes = read(out_pipe[0], buffer, sizeof(buffer))) > 0)
-    output.append(buffer, bytes);
+    while((bytes = read(out_pipe[0], buffer, sizeof(buffer))) > 0){
+        output.append(buffer, bytes);
+    }
 
     close(out_pipe[0]);
     waitpid(pid, NULL, 0);
@@ -118,13 +120,17 @@ std::string response::executeCGI(){
     return "HTTP/1.1 200 OK\r\n" + output;
 }
 
+bool hasCGI(std::string path){
+
+}
 
 std::string response::handlePOST(){
-    std::string errorResponse = Posterrorhandling();
-    if(errorResponse != "")
+    response rsp;
+    std::string errorResponse = Posterrorhandling(rsp);
+    if(!errorResponse.empty())
         return errorResponse;
-    if(Locationonfig::cgi_pas(s != "")//(hasCGI(reuest.getPath))//???
-        return executeCGI();
-    return saveToFile();
+    if(hasCGI(reuest.getPath()))//???
+        return executeCGI(rsp);
+    return saveToFile(rsp);
 }
 

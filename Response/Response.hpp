@@ -28,6 +28,8 @@ public:
     void setRequest(const HttpRequestParser &reqParser);
     void setLocationConfig(const LocationConfig &loc);
     void setConfig(const ServerConfig &serverconfig); //channge
+    std::string error(int code);
+    LocationConfig &getLocation()const;
     std::string makeResponse();
 };
 

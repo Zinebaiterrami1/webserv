@@ -25,6 +25,10 @@ void response::setConfig(const ServerConfig &config)
     serverConfig = &config; //new method
 }
 
+LocationConfig &response::getLocation()const {
+    return locationConfig;
+}
+
 std::string response::handlePOST() {
     return error(501);
 }
