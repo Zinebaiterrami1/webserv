@@ -70,8 +70,11 @@ std::string response::executeCGI(){
 
     //set environment variables
     std::string m = "REQUEST_METHOD=" + request.getMethod();
-    std::string l = "CONTENT_LENGTH=" + request.getValue("Content_Length");
-    std::string t = "CONTENT_TYPE=" + request.getValue("Content_Type");// est ce quil va fonctionne si je change le nom
+    std::string l = "CONTENT_LENGTH=" + request.getValue("Content_Length");//le script sait combien lire depuis stdin
+    std::string t = "CONTENT_TYPE=" + request.getValue("Content_Type");//le script sait comment parser le body
+    std::string n = "SCRIPT_NAME=" + request.getPath();//chemin du scrpt
+    // std::string p = "PATH_INFO=" + request.getPath();
+    std::string sp = "SERVER_PROTOCOL=" + request.version();
     char *env[4];
     env[0] = (char*)m.c_str();//car .c_str return const char* et execve atond char* ;
     env[1] = (char*)l.c_str();
@@ -115,7 +118,10 @@ std::string response::executeCGI(){
     }
 
     close(out_pipe[0]);
-    waitpid(pid, NULL, 0);
+    int status;
+    waitpid(pid, &status, 0);
+    if(WIFEXITED(status) && WEXITSTATUS(status) != 0)
+        return error(500);
 
     return "HTTP/1.1 200 OK\r\n" + output;
 }
