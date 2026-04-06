@@ -40,7 +40,24 @@ std::string response::handleGet() {
     buffer << file.rdbuf();
     std::string body = buffer.str();
 
-    std::string contentType = "text/html";
+    std::string contentType;
+
+    if (fullPath.find(".html") != std::string::npos)
+            contentType = "text/html";
+    else if (fullPath.find(".css") != std::string::npos)
+        contentType = "text/css";
+    else if (fullPath.find(".js") != std::string::npos)
+        contentType = "application/javascript";
+    else if (fullPath.find(".png") != std::string::npos)
+        contentType = "image/png";
+    else if (fullPath.find(".jpg") != std::string::npos || fullPath.find(".jpeg") != std::string::npos)
+        contentType = "image/jpeg";
+    else if (fullPath.find(".gif") != std::string::npos)
+        contentType = "image/gif";
+    else if (fullPath.find(".txt") != std::string::npos)
+        contentType = "text/plain";
+    else
+        contentType = "application/octet-stream";
 
     std::stringstream ss;
     ss << body.size();
