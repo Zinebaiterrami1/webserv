@@ -1,14 +1,15 @@
 # include "../includes/Server.hpp"
 
 #define MAX_EVENTS 50
+#define CLIENT_TIMEOUT_SECONDS 30
 
 Server::Server() : data()
 {
     
 }
 
-Connection::Connection() : fd(-1), buffer(""), response(""), bytes_sent(0), request_parsed(false) {}
-Connection::Connection(int fd) : fd(fd), buffer(""), response(""), bytes_sent(0), request_parsed(false) {}
+Connection::Connection() : fd(-1), buffer(""), response(""), bytes_sent(0), request_parsed(false), last_activity(std::time(NULL)) {}
+Connection::Connection(int fd) : fd(fd), buffer(""), response(""), bytes_sent(0), request_parsed(false), last_activity(std::time(NULL)) {}
 
 void Server::initSockets()
 {
@@ -86,6 +87,7 @@ void Server::runSockets()
     while(true)
     {
         int nfds = epoll_wait(_epoll_fd, events, MAX_EVENTS, -1);
+        //1000 
         if (nfds == -1)
         {
             if (errno == EINTR)
@@ -93,13 +95,16 @@ void Server::runSockets()
             perror("epoll_wait()");
             break;
         }
-
+        //closeTimeOutClients()
         for(int i = 0; i < nfds; i++)
         {
             if(events[i].data.fd == _server_fd)
             {
                 acceptClient(_server_fd);
+                continue; //added
             }
+            updateClientActivity(events[i].data.fd);
+
             // else
             // {
             //     handleClient(events[i].data.fd);
@@ -110,7 +115,6 @@ void Server::runSockets()
             if(events[i].events & EPOLLOUT) {
                 handleWrite(events[i].data.fd);
             }
-            //handlewrite, 
         }
     }
 }
@@ -198,6 +202,7 @@ void Server::handleClient(int fd)
     }
     else
     {
+        updateClientActivity(fd);
         //Process the receiving data
         // FIX: Append received data to existing buffer for this client
         std::string receivedData(buffer.begin(), buffer.begin() + byte_received);
@@ -340,29 +345,33 @@ void Server::handleWrite(int fd) {
 
     Connection& conn = connections[fd];
     size_t remaining = conn.response.size() - conn.bytes_sent;
-    
+
     ssize_t sent = send(fd, conn.response.c_str() + conn.bytes_sent, remaining, 0);
-    
-    if (sent == -1) {
-        if (errno != EAGAIN && errno != EWOULDBLOCK) {
-            removeClient(fd);  // Error
-        }
-        return;  // Try again later
+    if(sent == -1)
+    {
+        if(errno != EAGAIN && errno != EWOULDBLOCK)
+            removeClient(fd); //error
+        return ;// Try again later
     }
-    
-    conn.bytes_sent += sent;
-    
-    if (conn.bytes_sent >= conn.response.size()) {
+    if (sent == 0)
+    {
+        removeClient(fd);
+        return;
+    }
+    //updateClientActivity(fd)
+    conn.bytes_sent += static_cast<size_t>(sent);
+    if(conn.bytes_sent >= conn.response.size())
+    {
         // Response fully sent
-        if (shouldCloseConnection(conn)) {
+        if(shouldCloseConnection(conn))
             removeClient(fd);
-        } else {
-            // Back to reading
+        else
+        {
+             // Back to reading
             struct epoll_event ev;
             ev.events = EPOLLIN;
             ev.data.fd = fd;
             epoll_ctl(_epoll_fd, EPOLL_CTL_MOD, fd, &ev);
-            
             // Clear for next request
             conn.buffer.clear();
             conn.response.clear();
@@ -370,6 +379,7 @@ void Server::handleWrite(int fd) {
             conn.request_parsed = false;
         }
     }
+
 }
 
 /*

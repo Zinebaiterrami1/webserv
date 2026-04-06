@@ -12,6 +12,7 @@
 #include <unistd.h>
 #include <cstring>
 #include <cerrno>
+#include <ctime>
 #include "../parsing/ServerConfig.hpp"
 #include "../includes/request-parse.hpp"
 #include "../includes/Client.hpp"
@@ -27,6 +28,7 @@ struct Connection
     std::string response;    // outgoing response buffer
     size_t bytes_sent;       // track how much of response has been sent
     bool request_parsed;
+    std::time_t last_activity;
     Connection();
     Connection(int fd);
     /*
@@ -71,6 +73,8 @@ class Server
         int getServerFd() const { return _server_fd; }
 
        void handleWrite(int fd);
+        void updateClientActivity(int fd);
+        void closeTimedOutClients();
 };
 
 /*
