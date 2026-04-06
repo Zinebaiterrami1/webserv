@@ -269,7 +269,7 @@ void Server::handleClient(int fd)
             ev.data.fd = fd; //Attach FD for identification
             epoll_ctl(_epoll_fd, EPOLL_CTL_MOD, fd, &ev);
             // //send response
-            // send(fd, response.c_str(), response.length(), 0);
+            // send(fd, connections[fd].response.c_str(), connections[fd].response.length(), 0);
         }
     }
 }
@@ -306,21 +306,38 @@ LocationConfig* Server::findLocation(const std::string& path, std::vector<Locati
 
 bool Server::shouldCloseConnection(const Connection& conn)
 {
-    std::string version = conn.request.getVersion();
-    std::string connectionValue = conn.request.getValue("Connection");
+    // 1. Check HTTP version
+    // HTTP/1.0 defaults to close unless Connection: keep-alive
+    // HTTP/1.1 defaults to keep-alive unless Connection: close
 
-    std::transform(connectionValue.begin(), connectionValue.end(), connectionValue.begin(), ::tolower);
+    /*shouldCloseConnection() is a helper function that determines 
+    whether to keep the connection alive or close it after sending the response*/
 
-    if (version == "HTTP/1.1")
-        return connectionValue == "close";
+    std::string verion = conn.request.getVersion();
+    std::map<std::string, std::string> header = conn.request.getHeader();
+    std::map<std::string, std::string>::const_iterator it = header.find("Connection");
 
-    if (version == "HTTP/1.0")
-        return connectionValue != "keep-alive";
+    //if HTTP/1.0
+    if(verion == "HTTP/1.0")
+    {
+        if(it != header.end() && it->second == "keep-alive")
+            return false; //keep connection open
+        return true; //close connection
+    }
 
+    //if HTTP/1.1
+    if(verion == "HTTP/1.1")
+    {
+        if(it != header.end() && it->second == "close")
+            return true; //close connection
+        return false; //keep connection open
+    }
+    //unkown verion of http - close to be safe
     return true;
 }
 
 void Server::handleWrite(int fd) {
+
     Connection& conn = connections[fd];
     size_t remaining = conn.response.size() - conn.bytes_sent;
     
@@ -342,7 +359,7 @@ void Server::handleWrite(int fd) {
         } else {
             // Back to reading
             struct epoll_event ev;
-            ev.events = EPOLLIN | EPOLLRDHUP;
+            ev.events = EPOLLIN;
             ev.data.fd = fd;
             epoll_ctl(_epoll_fd, EPOLL_CTL_MOD, fd, &ev);
             
