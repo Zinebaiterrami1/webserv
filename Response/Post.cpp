@@ -69,17 +69,25 @@ std::string response::executeCGI(){
     std::string cgiPath = LocationConfig::cgi_ext[extension];
 
     //set environment variables
-    std::string m = "REQUEST_METHOD=" + request.getMethod();
-    std::string l = "CONTENT_LENGTH=" + request.getValue("Content_Length");//le script sait combien lire depuis stdin
-    std::string t = "CONTENT_TYPE=" + request.getValue("Content_Type");//le script sait comment parser le body
-    std::string n = "SCRIPT_NAME=" + request.getPath();//chemin du scrpt
-    // std::string p = "PATH_INFO=" + request.getPath();
-    std::string sp = "SERVER_PROTOCOL=" + request.version();
+    std::string RM = "REQUEST_METHOD=" + request.getMethod();
+    std::string CL = "CONTENT_LENGTH=" + request.getValue("Content_Length");//le script sait combien lire depuis stdin
+    std::string CT = "CONTENT_TYPE=" + request.getValue("Content_Type");//le script sait comment parser le body
+    std::string SN = "SCRIPT_NAME=" + request.getPath();//chemin du scrpt
+    std::string PI = "PATH_INFO=" + request.getPath();
+    std::string SP = "SERVER_PROTOCOL=" + request.version();
+    std::string QS = "QUERY_STRING=" + request.getPath();
+    std::string GI = "GATEWAY_INTERFACE=" + "CGI/1.1";
+
     char *env[4];
-    env[0] = (char*)m.c_str();//car .c_str return const char* et execve atond char* ;
-    env[1] = (char*)l.c_str();
-    env[2] = (char*)t.c_str();
-    env[3] = NULL;
+    env[0] = (char*)RM.c_str();//car .c_str return const char* et execve atond char* ;
+    env[1] = (char*)CL.c_str();
+    env[2] = (char*)CT.c_str();
+    env[3] = (char*)SN.c_str();
+    env[4] = (char*)PI.c_str();
+    env[5] = (char*)SP.c_str();
+    env[6] = (char*)QS.c_str();
+    env[7] = (char*)GI.c_str();
+    env[8] = NULL;
 
     char *args[3];
     args[0] = (char*)cgiPath.c_str(); 
@@ -123,6 +131,8 @@ std::string response::executeCGI(){
     if(WIFEXITED(status) && WEXITSTATUS(status) != 0)
         return error(500);
 
+    if(output.find("content-type") == std::string::npos)
+        return "HTTP/1.1 200 OK\r\n" + "content-type = text/html" + output;
     return "HTTP/1.1 200 OK\r\n" + output;
 }
 
