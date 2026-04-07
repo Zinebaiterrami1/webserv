@@ -36,8 +36,8 @@ std::string saveToFile(request &request){
     return "HTTP/1.1 201 Created OK\r\nContent-Length: 0\r\n\r\n";
 }
 
-std::string Posterrorhandling(request &request){
-    if(request.getLocation().allowed_methods().find("POST") == std::string::npos)
+std::string response::errorhandling(){
+    if(request.getLocation().allowed_methods().find(getMethod().c_str()) == std::string::npos)
         return error(405);
     if(!request.getValue("Content-Length"))//Si le client ne met pas Content-Length → serveur ne sait pas quand s’arrêter → impossible de lire le body correctement → il renvoie 411 Length Required
         return error(411);
@@ -73,26 +73,27 @@ std::string response::executeCGI(){
     std::string CL = "CONTENT_LENGTH=" + request.getValue("Content_Length");//le script sait combien lire depuis stdin
     std::string CT = "CONTENT_TYPE=" + request.getValue("Content_Type");//le script sait comment parser le body
     std::string SN = "SCRIPT_NAME=" + request.getPath();//chemin du scrpt
-    std::string PI = "PATH_INFO=" + request.getPath();
+    std::string PI = "PATH_INFO=" + request.getPathinfo();
     std::string SP = "SERVER_PROTOCOL=" + request.version();
-    std::string QS = "QUERY_STRING=" + request.getPath();
-    std::string GI = "GATEWAY_INTERFACE=" + "CGI/1.1";
+    std::string QS = "QUERY_STRING=" + request.getQuery();
+    std::string GI = "GATEWAY_INTERFACE=CGI/1.1";
 
-    char *env[4];
-    env[0] = (char*)RM.c_str();//car .c_str return const char* et execve atond char* ;
-    env[1] = (char*)CL.c_str();
-    env[2] = (char*)CT.c_str();
-    env[3] = (char*)SN.c_str();
-    env[4] = (char*)PI.c_str();
-    env[5] = (char*)SP.c_str();
-    env[6] = (char*)QS.c_str();
-    env[7] = (char*)GI.c_str();
-    env[8] = NULL;
+    char *env[] = {
+        (char*)RM.c_str(),
+        (char*)CL.c_str(),
+        (char*)CT.c_str(),
+        (char*)SN.c_str(),
+        (char*)QS.c_str(),
+        (char*)SP.c_str(),
+        (char*)GI.c_str(),
+        NULL
+    };
 
-    char *args[3];
-    args[0] = (char*)cgiPath.c_str(); 
-    args[1] = (char*)scriptPath.c_str(); 
-    args[2] = NULL;
+    char *args[] = {
+        (char*)cgiPath.c_str(),
+        (char*)scriptPath.c_str(),
+        NULL
+    };
 
     int in_pipe[2];
     int out_pipe[2];
@@ -131,18 +132,18 @@ std::string response::executeCGI(){
     if(WIFEXITED(status) && WEXITSTATUS(status) != 0)
         return error(500);
 
-    if(output.find("content-type") == std::string::npos)
-        return "HTTP/1.1 200 OK\r\n" + "content-type = text/html" + output;
+    if(output.find("Content-Type") == std::string::npos)
+        return "HTTP/1.1 200 OK\r\n" + "Content-Type: text/html\r\n\r\n" + output;
     return "HTTP/1.1 200 OK\r\n" + output;
 }
 
 std::string response::handlePOST(){
 
-    std::string errorResponse = Posterrorhandling(rsp);
+    std::string errorResponse = errorhandling();
     if(!errorResponse.empty())
         return errorResponse;
     if(!getExtension(getPath().empty()))//???
-        return executeCGI(request);
+        return executeCGI();
     return saveToFile(request);
 }
 

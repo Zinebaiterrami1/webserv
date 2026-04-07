@@ -15,10 +15,10 @@ private:
     const ServerConfig* serverConfig; //change add const
     LocationConfig locationConfig;
 
-    std::string handlePOST();
-    std::string saveToFile();
+    std::string errorhandling();
     std::string executeCGI();
-
+    
+    std::string handlePOST();
     std::string handleGet();
     std::string handleDelete();
 
