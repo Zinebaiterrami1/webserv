@@ -8,6 +8,10 @@
 #include "../includes/request-parse.hpp"
 #include "LocationConfig.hpp"
 #include "ServerConfig.hpp"
+#include <unistd.h>     
+#include <sys/wait.h>   
+#include <stdlib.h>    
+
 
 class response {
 private:
@@ -29,6 +33,15 @@ public:
     void setLocationConfig(const LocationConfig &loc);
     void setConfig(const ServerConfig &serverconfig); //channge
     std::string makeResponse();
+
+   std::string buildFullPath();
+    bool isValidPath(const std::string& path);
+    bool isDirectory(const std::string& path);
+    std::string handleDirectory(std::string path);
+    std::string readFile(const std::string& path);
+    std::string getContentType(const std::string& path);
+    std::string buildResponse(const std::string& body, const std::string& contentType);
+    std::string executeCGI(const std::string& path, const std::string& interpreter);
 };
 
 std::string error(int code);
