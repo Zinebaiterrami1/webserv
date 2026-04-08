@@ -16,7 +16,7 @@
 class response {
 private:
     HttpRequestParser request;
-    const ServerConfig* serverConfig; //change add const
+    const ServerConfig* serverConfig; 
     LocationConfig locationConfig;
 
     std::string handlePOST();
