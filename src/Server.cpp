@@ -86,7 +86,7 @@ void Server::runSockets()
     struct epoll_event events[MAX_EVENTS];
     while(true)
     {
-        int nfds = epoll_wait(_epoll_fd, events, MAX_EVENTS, -1);
+        int nfds = epoll_wait(_epoll_fd, events, MAX_EVENTS, 1000);
         //1000 
         if (nfds == -1)
         {
@@ -95,7 +95,7 @@ void Server::runSockets()
             perror("epoll_wait()");
             break;
         }
-        //closeTimeOutClients()
+        closeTimedOutClients();
         for(int i = 0; i < nfds; i++)
         {
             if(events[i].data.fd == _server_fd)
@@ -161,7 +161,7 @@ void Server::acceptClient(int server_fd)
     //store client info
     //Create and store connection
     connections [_client_fd] = Connection(_client_fd);//this creates new Connection object
-    // connections.insert(std::pair<int, Connection>(_client_fd, Connection(_client_fd)));
+    //here the time of client will be inistilazed
     std::cout << "New client connection detected fd : " << _client_fd << std::endl;
 }
 
@@ -203,6 +203,8 @@ void Server::handleClient(int fd)
     else
     {
         updateClientActivity(fd);
+
+
         //Process the receiving data
         // FIX: Append received data to existing buffer for this client
         std::string receivedData(buffer.begin(), buffer.begin() + byte_received);
@@ -281,6 +283,10 @@ void Server::handleClient(int fd)
 
 void Server::removeClient(int fd)
 {
+    if(fd < 0)
+        return;
+    if(connections.find(fd) == connections.end())
+        return;
      // Remove from epoll (if using epoll)
     epoll_ctl(_epoll_fd, EPOLL_CTL_DEL, fd, NULL);
     //close socket fd
@@ -361,7 +367,7 @@ void Server::handleWrite(int fd) {
         removeClient(fd);
         return;
     }
-    //updateClientActivity(fd)
+    updateClientActivity(fd);
     conn.bytes_sent += static_cast<size_t>(sent);
     if(conn.bytes_sent >= conn.response.size())
     {
@@ -375,6 +381,7 @@ void Server::handleWrite(int fd) {
             ev.events = EPOLLIN;
             ev.data.fd = fd;
             epoll_ctl(_epoll_fd, EPOLL_CTL_MOD, fd, &ev);
+
             // Clear for next request
             conn.buffer.clear();
             conn.response.clear();
@@ -385,6 +392,30 @@ void Server::handleWrite(int fd) {
 
 }
 
+void Server::updateClientActivity(int fd)
+{
+    std::map<int, Connection>::iterator it = connections.find(fd);
+    if(it == connections.end())
+        return;
+    it->second.last_activity = std::time(NULL);
+}
+
+void Server::closeTimedOutClients()
+{
+    std::time_t now = std::time(NULL);
+    std::vector<int> timeOutFds;
+
+    for(std::map<int, Connection>::const_iterator it = connections.begin(); it != connections.end(); it++)
+    {
+        if((now - it->second.last_activity) > CLIENT_TIMEOUT_SECONDS)
+            timeOutFds.push_back(it->first); //fd
+    }
+    for(size_t i = 0; i < timeOutFds.size(); i++)
+    {
+        std::cout << "Client timeout fd: " << timeOutFds[i] << std::endl;
+        removeClient(timeOutFds[i]);
+    }
+}
 /*
 Option 2: Let Response handle location matching internally
 Modify Response to accept the full ConfigParser data and find the right location itself.

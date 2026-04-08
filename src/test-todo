@@ -70,13 +70,6 @@ Your multiplexing core is solid. Now focus on robustness and completing any miss
 
 
 
-void Server::updateClientActivity(int fd)
-{
-    std::map<int, Connection>::iterator it = connections.find(fd);
-    if (it == connections.end())
-        return;
-    it->second.last_activity = std::time(NULL);
-}
 
 void Server::closeTimedOutClients()
 {
