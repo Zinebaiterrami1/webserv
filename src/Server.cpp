@@ -329,7 +329,10 @@ bool Server::shouldCloseConnection(const Connection& conn)
     if(verion == "HTTP/1.1")
     {
         if(it != header.end() && it->second == "close")
+        {
+            std::cout << "am here" << std::endl;
             return true; //close connection
+        }
         return false; //keep connection open
     }
     //unkown verion of http - close to be safe
