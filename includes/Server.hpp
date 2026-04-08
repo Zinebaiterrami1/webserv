@@ -72,7 +72,7 @@ class Server
         // Getters
         int getServerFd() const { return _server_fd; }
 
-       void handleWrite(int fd);
+        void handleWrite(int fd);
         void updateClientActivity(int fd);
         void closeTimedOutClients();
 };
