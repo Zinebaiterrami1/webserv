@@ -58,6 +58,7 @@ std::string response::errorhandling(){
     return "";
 }
 
+std::string getExtension(const std::string path){
     size_t pos = path.find_last_of(".");
     if(pos == std::string::npos)
         return "";
@@ -78,9 +79,9 @@ std::string response::executeCGI(){
     std::string CL = "CONTENT_LENGTH=" + request.getValue("Content_Length");//le script sait combien lire depuis stdin
     std::string CT = "CONTENT_TYPE=" + request.getValue("Content_Type");//le script sait comment parser le body
     std::string SN = "SCRIPT_NAME=" + request.getPath();//chemin du scrpt
-    // std::string PI = "PATH_INFO=" + request.getPathinfo();
+    std::string PI = "PATH_INFO=" + request.getPathinfo();
     std::string SP = "SERVER_PROTOCOL=" + request.getVersion();
-    // std::string QS = "QUERY_STRING=" + request.getQuery();
+    std::string QS = "QUERY_STRING=" + request.getQuery();
     std::string GI = "GATEWAY_INTERFACE=CGI/1.1";
 
     char *env[] = {
@@ -88,9 +89,9 @@ std::string response::executeCGI(){
         (char*)CL.c_str(),
         (char*)CT.c_str(),
         (char*)SN.c_str(),
-        // (char*)PI.c_str(),
+        (char*)PI.c_str(),
         (char*)SP.c_str(),
-        // (char*)QS.c_str(),
+        (char*)QS.c_str(),
         (char*)GI.c_str(),
         NULL
     };
