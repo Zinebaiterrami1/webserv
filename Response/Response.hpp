@@ -2,18 +2,23 @@
 #include <iostream>
 #include <fstream>
 #include <sstream>
+#include <string>
 #include <vector>
 #include <sys/stat.h>
 #include <algorithm> 
 #include "../includes/request-parse.hpp"
 #include "LocationConfig.hpp"
 #include "ServerConfig.hpp"
+#include <unistd.h>   // pipe, fork, dup2, execve, read, write
+#include <sys/wait.h> // waitpid
+#include <fcntl.h>
+#include <cstdlib>    // atoi
 
 class response {
 private:
     HttpRequestParser request;
     const ServerConfig* serverConfig; //change add const
-    LocationConfig locationConfig;
+    LocationConfig loc;
 
     std::string errorhandling();
     std::string executeCGI();
@@ -25,12 +30,11 @@ private:
 public:
     response() : serverConfig(NULL) {} //constractor
 
-    void setRequest(const HttpRequestParser &reqParser);
-    void setLocationConfig(const LocationConfig &loc);
-    void setConfig(const ServerConfig &serverconfig); //channge
-    std::string error(int code);
-    LocationConfig &getLocation()const;
-    HttpRequestParser &getRequest()const;
+    // void setRequest(const HttpRequestParser &reqParser);
+    // void setLocationConfig(const LocationConfig &loc);
+    // void setConfig(const ServerConfig &serverconfig); //channge
+    LocationConfig getLocation()const;
+    HttpRequestParser getRequest()const;
     std::string makeResponse();
 };
 

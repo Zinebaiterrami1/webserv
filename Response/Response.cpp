@@ -12,24 +12,24 @@ std::string error(int code) {
     }
 }
 
-void response::setRequest(const HttpRequestParser &reqParser) {
-    request = reqParser;
+// void response::setRequest(const HttpRequestParser &reqParser) {
+//     request = reqParser;
+// }
+
+// void response::setLocationConfig(const LocationConfig &loc) {
+//      LocationConfig = loc; 
+// }
+
+// void response::setConfig(const ServerConfig &config)
+// {
+//     serverConfig = &config; //new method
+// }
+
+LocationConfig response::getLocation()const {
+    return loc;
 }
 
-void response::setLocationConfig(const LocationConfig &loc) {
-     locationConfig = loc; 
-}
-
-void response::setConfig(const ServerConfig &config)
-{
-    serverConfig = &config; //new method
-}
-
-LocationConfig &response::getLocation()const {
-    return locationConfig;
-}
-
-HttpRequestParser &response::getRequest()const {
+HttpRequestParser response::getRequest()const {
     return request;
 }
 
@@ -40,12 +40,12 @@ std::string response::handlePOST() {
 std::string response::makeResponse() {
     std::string method = request.getMethod();
 
-    if (method == "GET")
-        return handleGet();
-    else if (method == "DELETE")
-        return handleDelete();
-    // else if (method == "POST")
-    //     return handlePOST();
+    // if (method == "GET")
+    //     return handleGet();
+    // else if (method == "DELETE")
+    //     return handleDelete();
+    if (method == "POST")
+        return handlePOST();
 
     return error(405);
 }

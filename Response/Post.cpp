@@ -12,10 +12,11 @@ std::string getStatusMessage(int code){
     }
 }
 
-std::string response::error(int code){
+std::string error(int code){
     // return "HTTP/1.1 " + std::to_string(code) + " " + getStatusMessage(code) + "\r\n\r\n";
     if(code == 405)
-        return "HTTP/1.1 405 Methode Not Allowed\r\nAllow: " + LocationConfig::allowed_methods() + "\r\nContent-Length: 0\r\n\r\n";
+        // return "HTTP/1.1 405 Methode Not Allowed\r\nAllow: " + loc.allowed_methods + "\r\nContent-Length: 0\r\n\r\n";
+        return "HTTP/1.1 405 Methode Not Allowed\r\nContent-Length: 0\r\n\r\n";
     return "HTTP/1.1 " + std::to_string(code) + " " + getStatusMessage(code) + "\r\nContent-Length: 0\r\n\r\n";
 }
 
@@ -27,8 +28,8 @@ bool isNumber(const std::string &str){
     return true;
 }
 
-std::string saveToFile(request &request){
-    std::ofstream file(request.getLocation().upload_path() + "/upload.txt", std::ios::binary);
+std::string saveToFile(HttpRequestParser &request, LocationConfig loc){
+    std::ofstream file(loc.upload_path + "/upload.txt", std::ios::binary);
     if(!file.is_open())
         return error(500);
     file.write(request.getBody().c_str(), request.getBody().size());
@@ -37,17 +38,17 @@ std::string saveToFile(request &request){
 }
 
 std::string response::errorhandling(){
-    if(request.getLocation().allowed_methods().find(getMethod().c_str()) == std::string::npos)
-        return error(405);
-    if(!request.getValue("Content-Length"))//Si le client ne met pas Content-Length → serveur ne sait pas quand s’arrêter → impossible de lire le body correctement → il renvoie 411 Length Required
+    // if(loc.allowed_methods.find(request.getMethod().c_str()) == std::string::npos)
+    //     return error(405);
+    if(request.getValue("Content-Length").empty())//Si le client ne met pas Content-Length → serveur ne sait pas quand s’arrêter → impossible de lire le body correctement → il renvoie 411 Length Required
         return error(411);
     if(!isNumber(request.getValue("Content-Length"))) //Si le client met un Content-Length qui n’est pas un nombre → serveur ne peut pas lire le body correctement → il renvoie 400 Bad Request
         return error(400);
-    if(stoi(request.getValue("Content-Length")) > MAX_BODY_SIZE) //koukou // est ce quil est tjr dans config file ?   //Si le client met
+    if((size_t)atoi(request.getValue("Content-Length").c_str()) > serverConfig->client_max_body_size) //koukou // est ce quil est tjr dans config file ?   //Si le client met
         return error(413);
     // if(request.hasHeader("Content-Type") && !isValidContentType(request.getHeader("Content-Type"))) //Si le client met un Content-Type qui n’est pas supporté par le serveur → serveur ne peut pas traiter la requête → il renvoie 415 Unsupported Media Type
     //     return error(415);
-    if(request.getBody().size() != stoi(request.getValue("Content-Length"))) //incomplet body or body to long 
+    if(request.getBody().size() != (size_t)atoi(request.getValue("Content-Length").c_str())) //incomplet body or body to long 
         return error(400);
     return "";
 }
@@ -62,20 +63,20 @@ std::string getExtension(const std::string path){
 
 std::string response::executeCGI(){
     std::string extension = getExtension(request.getPath());//return path from URL (GET /cgi-bin/test.py HTTP/1.1) => /cgi-bin/test.py 
-    if(LocationConfig::cgi_ext.find(extension) == LocationConfig::cgi_ext.end())//415 Unsupported Media type
+    if(loc.cgi_ext.find(extension) == loc.cgi_ext.end())//415 Unsupported Media type
         return error(415);
 
-    std::string scriptPath = LocationConfig::root + request.getPath();
-    std::string cgiPath = LocationConfig::cgi_ext[extension];
+    std::string scriptPath = loc.root + request.getPath();
+    std::string cgiPath = loc.cgi_ext[extension];
 
     //set environment variables
     std::string RM = "REQUEST_METHOD=" + request.getMethod();
     std::string CL = "CONTENT_LENGTH=" + request.getValue("Content_Length");//le script sait combien lire depuis stdin
     std::string CT = "CONTENT_TYPE=" + request.getValue("Content_Type");//le script sait comment parser le body
     std::string SN = "SCRIPT_NAME=" + request.getPath();//chemin du scrpt
-    std::string PI = "PATH_INFO=" + request.getPathinfo();
-    std::string SP = "SERVER_PROTOCOL=" + request.version();
-    std::string QS = "QUERY_STRING=" + request.getQuery();
+    // std::string PI = "PATH_INFO=" + request.getPathinfo();
+    std::string SP = "SERVER_PROTOCOL=" + request.getVersion();
+    // std::string QS = "QUERY_STRING=" + request.getQuery();
     std::string GI = "GATEWAY_INTERFACE=CGI/1.1";
 
     char *env[] = {
@@ -83,8 +84,9 @@ std::string response::executeCGI(){
         (char*)CL.c_str(),
         (char*)CT.c_str(),
         (char*)SN.c_str(),
-        (char*)QS.c_str(),
+        // (char*)PI.c_str(),
         (char*)SP.c_str(),
+        // (char*)QS.c_str(),
         (char*)GI.c_str(),
         NULL
     };
@@ -133,7 +135,7 @@ std::string response::executeCGI(){
         return error(500);
 
     if(output.find("Content-Type") == std::string::npos)
-        return "HTTP/1.1 200 OK\r\n" + "Content-Type: text/html\r\n\r\n" + output;
+        return "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\n\r\n" + output;
     return "HTTP/1.1 200 OK\r\n" + output;
 }
 
@@ -142,8 +144,8 @@ std::string response::handlePOST(){
     std::string errorResponse = errorhandling();
     if(!errorResponse.empty())
         return errorResponse;
-    if(!getExtension(getPath().empty()))//???
+    if(!getExtension(request.getPath()).empty())//???
         return executeCGI();
-    return saveToFile(request);
+    return saveToFile(request, getLocation());
 }
 
