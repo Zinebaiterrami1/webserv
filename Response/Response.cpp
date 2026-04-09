@@ -12,18 +12,20 @@ std::string error(int code) {
     }
 }
 
-// void response::setRequest(const HttpRequestParser &reqParser) {
-//     request = reqParser;
-// }
+response::response() : serverConfig(NULL) {} //constractor
 
-// void response::setLocationConfig(const LocationConfig &loc) {
-//      LocationConfig = loc; 
-// }
+void response::setRequest(const HttpRequestParser &reqParser) {
+    request = reqParser;
+}
 
-// void response::setConfig(const ServerConfig &config)
-// {
-//     serverConfig = &config; //new method
-// }
+void response::setLocationConfig(const LocationConfig &loc) {
+     LocationConfig = loc; 
+}
+
+void response::setConfig(const ServerConfig &config)
+{
+    serverConfig = &config; //new method
+}
 
 LocationConfig response::getLocation()const {
     return loc;

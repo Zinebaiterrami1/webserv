@@ -58,7 +58,6 @@ std::string response::errorhandling(){
     return "";
 }
 
-std::string getExtension(const std::string path){
     size_t pos = path.find_last_of(".");
     if(pos == std::string::npos)
         return "";

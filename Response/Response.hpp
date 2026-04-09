@@ -28,14 +28,16 @@ private:
     std::string handleDelete();
 
 public:
-    response() : serverConfig(NULL) {} //constractor
+    response();
 
-    // void setRequest(const HttpRequestParser &reqParser);
-    // void setLocationConfig(const LocationConfig &loc);
-    // void setConfig(const ServerConfig &serverconfig); //channge
+    void setRequest(const HttpRequestParser &reqParser);
+    void setLocationConfig(const LocationConfig &loc);
+    void setConfig(const ServerConfig &serverconfig); //channge
+    
     LocationConfig getLocation()const;
     HttpRequestParser getRequest()const;
     std::string makeResponse();
 };
 
 std::string error(int code);
+std::string getExtension(const std::string path);
