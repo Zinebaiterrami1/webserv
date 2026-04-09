@@ -37,8 +37,7 @@ class HttpRequestParser
         //Debug
         void print();
 
-        class ParseReq : public std::exception
-        {
-            const char* what() const throw();
-        };
+        //
+        std::string getPathinfo();
+        std::string getQuery();
 };

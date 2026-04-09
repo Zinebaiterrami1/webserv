@@ -37,7 +37,7 @@ std::string saveToFile(HttpRequestParser &request, LocationConfig loc){
         return error(500);
     file.write(request.getBody().c_str(), request.getBody().size());
     file.close();
-    return "HTTP/1.1 201 Created OK\r\nContent-Length: 0\r\n\r\n";
+    return "HTTP/1.1 201 Created\r\nContent-Length: 0\r\n\r\n";
 }
 
 std::string response::errorhandling(){
@@ -104,8 +104,8 @@ std::string response::executeCGI(){
 
     int in_pipe[2];
     int out_pipe[2];
-    pipe(in_pipe);
-    pipe(out_pipe);
+    if(pipe(in_pipe) < 0 || pipe(out_pipe) < 0)
+        return error(500);
     pid_t pid = fork();
     if(pid < 0)
         return error(500);
@@ -149,7 +149,8 @@ std::string response::handlePOST(){
     std::string errorResponse = errorhandling();
     if(!errorResponse.empty())
         return errorResponse;
-    if(!getExtension(request.getPath()).empty())//???
+    std::string ext = getExtension(request.getPath());
+    if(loc.cgi_ext.find(ext) != loc.cgi_ext.end())
         return executeCGI();
     return saveToFile(request, getLocation());
 }
