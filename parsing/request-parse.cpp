@@ -270,3 +270,41 @@ bool HttpRequestParser::parseRequest(std::string& raw)
     req.body = decodeBody;
     return (req.parsed = true);
 }
+std::string HttpRequestParser::getPathinfo()
+{
+    std::string path = getPath();
+    
+    // Remove query string if present
+    size_t queryPos = path.find('?');
+    if (queryPos != std::string::npos)
+        path = path.substr(0, queryPos);
+    
+    // Find first dot (assumes CGI script has extension)
+    size_t dotPos = path.find('.');
+    if (dotPos == std::string::npos)
+        return "";
+    
+    // Find slash after the dot position
+    size_t slashPos = path.find('/', dotPos);
+    if (slashPos == std::string::npos)
+        return "";
+    
+    return path.substr(slashPos);
+}
+
+std::string HttpRequestParser::getQuery() //if method is get so here i will get query that is after ? in path
+{
+    std::string Query = "";
+
+    if(getMethod() == "GET")
+    {
+        std::string path = getPath();
+        size_t pos = path.find('?');
+        if(pos != std::string::npos)
+        {
+            //i will check on query string
+            Query = path.substr(pos + 1);
+        }
+    }
+    return Query;
+}
