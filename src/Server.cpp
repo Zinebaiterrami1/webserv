@@ -389,7 +389,6 @@ void Server::handleWrite(int fd) {
             conn.request_parsed = false;
         }
     }
-
 }
 
 void Server::updateClientActivity(int fd)
