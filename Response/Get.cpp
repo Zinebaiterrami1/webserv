@@ -1,10 +1,13 @@
 #include "Response.hpp"
 
 std::string response::handleGet() {
+
     if (request.getMethod() != "GET")
         return error(405);
 
-    std::string fullPath = serverConfig->root;
+    std::string fullPath = locationConfig.root;
+    std::cout << "Location root 1é: " << locationConfig.root << std::endl;
+
     std::string reqPath = request.getPath();
 
     if (reqPath == "/") {

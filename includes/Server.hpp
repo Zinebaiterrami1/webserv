@@ -22,8 +22,10 @@
 struct Connection
 {
     int fd;
-    std::string buffer;
     HttpRequestParser request;
+    std::string buffer;      // incoming request buffer
+    std::string response;    // outgoing response buffer
+    size_t bytes_sent;       // track how much of response has been sent
     bool request_parsed;
     Connection();
     Connection(int fd);
@@ -64,8 +66,11 @@ class Server
         void handleClient(int fd);
         void removeClient(int fd);
         LocationConfig* findLocation(const std::string& path, std::vector<LocationConfig>& locations);
+        bool shouldCloseConnection(const Connection& conn);
         // Getters
         int getServerFd() const { return _server_fd; }
+
+       void handleWrite(int fd);
 };
 
 /*
