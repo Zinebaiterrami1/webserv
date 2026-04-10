@@ -6,12 +6,12 @@ std::string response::handleDelete() {
     if (request.getMethod() != "DELETE")
         return error(405);
 
-    if (std::find(locationConfig.allowed_methods.begin(),
-                  locationConfig.allowed_methods.end(),
-                  "DELETE") == locationConfig.allowed_methods.end())
+    if (std::find(loc.allowed_methods.begin(),
+                  loc.allowed_methods.end(),
+                  "DELETE") == loc.allowed_methods.end())
         return error(405);
 
-    std::string fullPath = locationConfig.root;
+    std::string fullPath = loc.root;
     std::string path = request.getPath();
 
     if (path[0] != '/')
