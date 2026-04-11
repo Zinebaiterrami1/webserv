@@ -115,6 +115,7 @@ std::string response::executeCGI(){
         close(out_pipe[0]);
         dup2(out_pipe[1], STDOUT_FILENO);
         
+        start = getTimeMs();
         execve(cgiPath.c_str(), args, env);//PATH name , args, env;
         exit(1);
     }
@@ -135,10 +136,22 @@ std::string response::executeCGI(){
 
     close(out_pipe[0]);
     int status;
-    waitpid(pid, &status, 0);
+    // waitpid(pid, &status, 0);
+
+    // if(WIFEXITED(status) && WEXITSTATUS(status) != 0)
+    //     return error(500);
+
+    while(1){
+    int result = waitpid(pid, &status, 0);
     if(WIFEXITED(status) && WEXITSTATUS(status) != 0)
         return error(500);
+    if(result < 0)
+        return error(500);
+    if(result > 0)
+        break;
+    if()
 
+    }
     if(output.find("Content-Type") == std::string::npos)
         return "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\n\r\n" + output;
     return "HTTP/1.1 200 OK\r\n" + output;
