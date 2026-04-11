@@ -6,6 +6,7 @@ std::string response::handleGet() {
         return error(405);
 
     std::string fullPath = loc.root;
+    std::cout << "Location upload: " << loc.upload_path << std::endl;
     std::cout << "Location root 1é: " << loc.root << std::endl;
 
     std::string reqPath = request.getPath();

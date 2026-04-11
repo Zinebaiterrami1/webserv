@@ -32,6 +32,7 @@ bool isValideNumber(const std::string &str){
 
 std::string saveToFile(HttpRequestParser &request, LocationConfig loc){
     std::string path = loc.upload_path + "/upload.txt";
+    std::cout << "path" << path << std::endl;
     std::ofstream file(path.c_str(), std::ios::binary);
     if(!file.is_open())
         return error(500);
