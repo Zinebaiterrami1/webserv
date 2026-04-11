@@ -65,6 +65,12 @@ std::string getExtension(const std::string path){
     return path.substr(pos);
 }
 
+long getTimeMs()
+{
+    struct timeval tv;
+    gettimeofday(&tv, NULL);
+    return tv.tv_sec * 1000 + tv.tv_usec / 1000;
+}
 
 std::string response::executeCGI(){
     std::string extension = getExtension(request.getPath());//return path from URL (GET /cgi-bin/test.py HTTP/1.1) => /cgi-bin/test.py 
@@ -115,7 +121,7 @@ std::string response::executeCGI(){
         close(out_pipe[0]);
         dup2(out_pipe[1], STDOUT_FILENO);
         
-        start = getTimeMs();
+        int start = getTimeMs();
         execve(cgiPath.c_str(), args, env);//PATH name , args, env;
         exit(1);
     }
@@ -136,20 +142,22 @@ std::string response::executeCGI(){
 
     close(out_pipe[0]);
     int status;
-    // waitpid(pid, &status, 0);
 
-    // if(WIFEXITED(status) && WEXITSTATUS(status) != 0)
-    //     return error(500);
 
     while(1){
-    int result = waitpid(pid, &status, 0);
+    int result = waitpid(pid, &status, WNOHANG);
     if(WIFEXITED(status) && WEXITSTATUS(status) != 0)
         return error(500);
     if(result < 0)
         return error(500);
     if(result > 0)
         break;
-    if()
+    if(getTimeMs() - start > 5000)
+    {
+        kill(pid, SIGKILL);
+        waitpid(pid, &status, 0);
+        return error(504);
+    }
 
     }
     if(output.find("Content-Type") == std::string::npos)
