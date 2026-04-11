@@ -2,37 +2,44 @@
 #include <iostream>
 #include <fstream>
 #include <sstream>
+#include <string>
 #include <vector>
 #include <sys/stat.h>
 #include <algorithm> 
 #include "../includes/request-parse.hpp"
 #include "LocationConfig.hpp"
 #include "ServerConfig.hpp"
-#include <unistd.h>     
-#include <sys/wait.h>   
-#include <stdlib.h>    
-
+#include <unistd.h>   
+#include <sys/wait.h> 
+#include <fcntl.h>
+#include <cstdlib>  
 
 class response {
 private:
     HttpRequestParser request;
     const ServerConfig* serverConfig; 
-    LocationConfig locationConfig;
+    LocationConfig loc;
 
-    std::string handlePOST();
-    std::string saveToFile();
+    std::string errorhandling();
     std::string executeCGI();
-
+    
+    std::string handlePOST();
     std::string handleGet();
     std::string handleDelete();
 
 public:
-    response() : serverConfig(NULL) {} //constractor
+    response();
 
     void setRequest(const HttpRequestParser &reqParser);
     void setLocationConfig(const LocationConfig &loc);
-    void setConfig(const ServerConfig &serverconfig); //channge
+    void setConfig(const ServerConfig &serverconfig); 
+    
+    LocationConfig getLocation()const;
+    HttpRequestParser getRequest()const;
     std::string makeResponse();
+    std::string buildErrorResponse(int code);
+    std::string getStatusMessage(int code);
+std::string saveToFile(HttpRequestParser &request, LocationConfig loc) ;
 
    std::string buildFullPath();
     bool isValidPath(const std::string& path);
@@ -41,7 +48,8 @@ public:
     std::string readFile(const std::string& path);
     std::string getContentType(const std::string& path);
     std::string buildResponse(const std::string& body, const std::string& contentType);
-    std::string executeCGI(const std::string& path, const std::string& interpreter);
+
 };
 
 std::string error(int code);
+std::string getExtension(const std::string path);

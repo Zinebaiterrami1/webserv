@@ -1,0 +1,90 @@
+Great progress! Your multiplexing is now complete with both EPOLLIN and EPOLLOUT handling. Here's what you need to do next:
+
+## Next Steps:
+
+### 1. **Test your EPOLLOUT implementation**
+Run your server and verify that responses are being sent correctly through the write handler. Check that:
+- Connections stay open for keep-alive
+- Multiple requests work on same connection
+- Connections close properly when they should
+
+### 2. **Add error handling for edge cases**
+- What happens if send() returns 0? (should treat as disconnect)
+- What if client disconnects while you're trying to write?
+- What if response is empty?
+
+### 3. **Add timeout mechanism** (required by subject)
+You need to track when each client connected and remove them if they take too long:
+- Add `last_activity` timestamp to Connection struct
+- Update it on every read/write
+- In event loop, periodically check for timed-out clients
+
+### 4. **Clean up handleClient()**
+Your handleClient is still doing too much. Move response generation logic to a separate function or into Response class.
+
+### 5. **Test with real browsers**
+- Try Chrome/Firefox connecting to your server
+- Check if images, CSS, JS files load correctly
+- Verify keep-alive works (browser will reuse connection)
+
+### 6. **Stress test**
+- Use a tool like `ab` (Apache Bench) or write a simple script
+- Send many concurrent requests
+- Ensure server doesn't crash or leak file descriptors
+
+### 7. **Add missing features from subject**
+- Directory listing (autoindex on/off)
+- Default error pages
+- Maximum client body size check
+- Multiple ports listening (if not done)
+
+## Priority order:
+1. **Test EPOLLOUT** - make sure it works
+2. **Add timeouts** - mandatory requirement
+3. **Clean up code** - remove dead code, organize
+4. **Test with browser** - catch edge cases
+5. **Stress test** - ensure stability
+
+Your multiplexing core is solid. Now focus on robustness and completing any missing mandatory features from the subject!
+
+## Test Log (2026-04-06)
+
+### Completed now
+- [x] Build and run server with `./webserv Webserv.conf`
+- [x] Verify HTTP response on `GET /` returns `200`
+- [x] Keep-alive on same socket works: sent 2 requests on one TCP connection and received both responses
+- [x] Connection close behavior works: `Connection: close` response is sent and socket is closed by server
+- [x] Concurrent smoke test: 60 parallel requests, all returned `200`
+
+### Fixes made while testing
+- Fixed type bug in write path: `remaining` is now `size_t` in `handleWrite`
+- Added `send() == 0` handling in write path (treat as disconnect)
+- Fixed event loop dispatch so listening socket does not go through `handleClient` after `accept`
+
+### Still to do (next)
+- [ ] Add client timeout mechanism (`last_activity`, periodic timeout sweep)
+- [ ] Test write-path edge cases for client disconnect during EPOLLOUT
+- [ ] Stress test with `ab` or equivalent benchmark tool
+
+
+
+
+
+
+void Server::closeTimedOutClients()
+{
+    std::time_t now = std::time(NULL);
+    std::vector<int> timedOutFds;
+
+    for (std::map<int, Connection>::const_iterator it = connections.begin(); it != connections.end(); ++it)
+    {
+        if ((now - it->second.last_activity) > CLIENT_TIMEOUT_SECONDS)
+            timedOutFds.push_back(it->first);
+    }
+
+    for (size_t i = 0; i < timedOutFds.size(); ++i)
+    {
+        std::cout << "Client timeout fd : " << timedOutFds[i] << std::endl;
+        removeClient(timedOutFds[i]);
+    }
+}

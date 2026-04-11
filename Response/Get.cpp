@@ -3,22 +3,81 @@
 #include <fstream>
 #include <sstream>
 
-std::string response::buildFullPath()
-{
-    std::string fullPath = locationConfig.root;
-    std::string reqPath = request.getPath();
 
-    if (reqPath == "/")
-        fullPath += "/" + (serverConfig->index.empty() ? "index.html" : serverConfig->index);
-    else
+std::string response::getStatusMessage(int code)
+{
+    switch (code)
     {
-        if (reqPath[0] != '/')
-            fullPath += "/";
-        fullPath += reqPath;
+        case 400: return "Bad Request";
+        case 403: return "Forbidden";
+        case 404: return "Not Found";
+        case 405: return "Method Not Allowed";
+        case 408: return "Request Timeout";
+        case 413: return "Payload Too Large";
+        case 415: return "Unsupported Media Type";
+        case 500: return "Internal Server Error";
+        case 504: return "Gateway Timeout";
+        case 505: return "HTTP Version Not Supported";
+        default:  return "Unknown Error";
+    }
+}
+
+std::string response::buildErrorResponse(int code)
+{
+    std::string body;
+    std::string path;
+
+    std::map<int, std::string>::const_iterator it;
+
+    it = serverConfig->error_pages.find(code);
+
+    if (it != serverConfig->error_pages.end())
+    {
+        path = it->second;
+
+        std::string fullPath;
+
+        if (!path.empty() && path[0] == '.')
+            fullPath = path;
+        else
+            fullPath = loc.root + "/" + path;
+
+        body = readFile(fullPath);
     }
 
-    return fullPath;
+    if (body.empty())
+    {
+        std::ostringstream oss;
+        oss << "<html><head><title>Error " << code << "</title></head>"
+            << "<body><h1>" << code << " - " << getStatusMessage(code)
+            << "</h1></body></html>";
+
+        body = oss.str();
+    }
+
+    std::ostringstream sizeStream;
+    sizeStream << body.size();
+
+    std::ostringstream codeStream;
+    codeStream << code;
+
+    std::string response =
+        "HTTP/1.1 " + codeStream.str() + " " + getStatusMessage(code) + "\r\n"
+        "Content-Type: text/html\r\n"
+        "Content-Length: " + sizeStream.str() + "\r\n"
+        "Connection: close\r\n"
+        "\r\n" + body;
+
+    return response;
 }
+
+// bool isValideNumber(const std::string &str){
+//     for(size_t i = 0; i < str.size(); i++){
+//         if(!isdigit(str[i]) || str[i] == '-')
+//             return false;
+//     }
+//     return true;
+// }
 
 bool response::isValidPath(const std::string& path)
 {
@@ -85,59 +144,33 @@ std::string response::buildResponse(const std::string& body, const std::string& 
            "Content-Length: " + ss.str() + "\r\n"
            "\r\n" + body;
 }
-
-std::string response::executeCGI(const std::string& path, const std::string& interpreter)
+std::string response::buildFullPath()
 {
-    int fd[2];
-    if (pipe(fd) == -1)
-        return error(500);
-    pid_t pid = fork();
-    if (pid == 0)
-    {
-            dup2(fd[1], STDOUT_FILENO);
-            close(fd[0]);
-            setenv("REQUEST_METHOD", request.getMethod().c_str(), 1);
-            setenv("SCRIPT_FILENAME", path.c_str(), 1);
+    std::string path = request.getPath();
 
-            char *args[3];
-            args[0] = (char *)interpreter.c_str();
-            args[1] = (char *)path.c_str();
-            args[2] = NULL;
+    if (path.empty())
+        return "";
 
-            execve(args[0], args, environ);
-            exit(1);
-    }
-    else
-    {
-        // close(fd[0]);
-        close(fd[1]);
-        // return error(500);
-        char buffer[1024];
-        std::string output;
-        int n;
-        while ((n = read(fd[0], buffer, sizeof(buffer))) > 0)
-            output.append(buffer, n);
-        close(fd[0]);
-        waitpid(pid, NULL, 0);
+    std::string fullPath = loc.root + path;
 
-        return "HTTP/1.1 200 OK\r\n" + output;
-    }
+    return fullPath;
 }
+
 std::string response::handleGet()
 {
     if (request.getMethod() != "GET")
-        return error(405);
+        return buildErrorResponse(405);
 
     std::string fullPath = buildFullPath();
 
     if (!isValidPath(fullPath))
-        return error(404);
+        return buildErrorResponse(404);
 
     if (isDirectory(fullPath))
         fullPath = handleDirectory(fullPath);
 
     if (!isValidPath(fullPath))
-        return error(403);
+        return buildErrorResponse(403);
 
     std::string ext;
     size_t dot = fullPath.find_last_of('.');
@@ -146,13 +179,9 @@ std::string response::handleGet()
 
     std::string body = readFile(fullPath);
     if (body.empty())
-        return error(500);
+        return buildErrorResponse(500);
 
     std::string contentType = getContentType(fullPath);
-    if (locationConfig.cgi_ext.count(ext))
-    {
-        return executeCGI(fullPath, locationConfig.cgi_ext[ext]);
-    }
 
     return buildResponse(body, contentType);
 }
