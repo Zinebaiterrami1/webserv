@@ -24,7 +24,7 @@ std::string error(int code){
 
 bool isValideNumber(const std::string &str){
     for(size_t i = 0; i < str.size(); i++){
-        if(!isdigit(str[i]) || str[i] == '-')
+        if(!isdigit(str[i]))
             return false;
     }
     return true;
@@ -68,101 +68,178 @@ std::string getExtension(const std::string path){
 long getTimeMs()
 {
     struct timeval tv;
-    gettimeofday(&tv, NULL);
+    gettimeofday(&tv, NULL);//secondes depuis 1970
     return tv.tv_sec * 1000 + tv.tv_usec / 1000;
 }
 
-std::string response::executeCGI(){
-    std::string extension = getExtension(request.getPath());//return path from URL (GET /cgi-bin/test.py HTTP/1.1) => /cgi-bin/test.py 
-    if(loc.cgi_ext.find(extension) == loc.cgi_ext.end())//415 Unsupported Media type
-        return error(415);
 
-    std::string scriptPath = loc.root + request.getPath();
-    std::string cgiPath = loc.cgi_ext[extension];
+void checkTimeout(pid_t pid, double start){
+    
+    while(1){
+        int status = 0;
+        int result = waitpid(pid, &status, WNOHANG);
+        if(result < 0)
+        throw 500;
+        if(result > 0)
+        {
+            if(WIFEXITED(status) && WEXITSTATUS(status) != 0)
+                throw 500;
+            break;
+        }
+        if(getTimeMs() - start > 5000)
+        {
+            kill(pid, SIGKILL);
+            waitpid(pid, &status, 0);
+            throw 504;
+        }
+        usleep(10000);//10ms
+    }
+}
 
-    //set environment variables
-    std::string RM = "REQUEST_METHOD=" + request.getMethod();
-    std::string CL = "CONTENT_LENGTH=" + request.getValue("Content_Length");//le script sait combien lire depuis stdin
-    std::string CT = "CONTENT_TYPE=" + request.getValue("Content_Type");//le script sait comment parser le body
-    std::string SN = "SCRIPT_NAME=" + request.getPath();//chemin du scrpt
-    std::string PI = "PATH_INFO=" + request.getPathinfo();
-    std::string SP = "SERVER_PROTOCOL=" + request.getVersion();
-    std::string QS = "QUERY_STRING=" + request.getQuery();
-    std::string GI = "GATEWAY_INTERFACE=CGI/1.1";
+struct CGIsetUP{
+    std::string fileEXtension;
+    std::string cgiPath;
+    std::string scriptPath;
+    char **env ;
+    char **args ;
 
-    char *env[] = {
-        (char*)RM.c_str(),
-        (char*)CL.c_str(),
-        (char*)CT.c_str(),
-        (char*)SN.c_str(),
-        (char*)PI.c_str(),
-        (char*)SP.c_str(),
-        (char*)QS.c_str(),
-        (char*)GI.c_str(),
-        NULL
-    };
+};
 
-    char *args[] = {
-        (char*)cgiPath.c_str(),
-        (char*)scriptPath.c_str(),
-        NULL
-    };
-
+struct EXECsetUP{
     int in_pipe[2];
     int out_pipe[2];
-    if(pipe(in_pipe) < 0 || pipe(out_pipe) < 0)
-        return error(500);
-    pid_t pid = fork();
-    if(pid < 0)
-        return error(500);
-    if(pid == 0){
-        close(in_pipe[1]);
-        dup2(in_pipe[0], STDIN_FILENO);// seul dup2 peut remplace stdin out
-        close(out_pipe[0]);
-        dup2(out_pipe[1], STDOUT_FILENO);
-        
-        int start = getTimeMs();
-        execve(cgiPath.c_str(), args, env);//PATH name , args, env;
-        exit(1);
-    }
+    pid_t pid;
+    long start;
+    std::string scriptOut;
+};
 
-    close(in_pipe[0]);
-    close(out_pipe[1]);
+
+
+
+void setCGI(HttpRequestParser request, CGIsetUP *CGIsetup, LocationConfig loc){
+        CGIsetup->fileEXtension = getExtension(request.getPath());//return path from URL (GET /cgi-bin/test.py HTTP/1.1) => /cgi-bin/test.py
+        if(loc.cgi_ext.find(CGIsetup->fileEXtension) == loc.cgi_ext.end())//415 Unsupported Media type
+            throw 415;
+        CGIsetup->scriptPath = loc.root + request.getPath();
+        CGIsetup->cgiPath = loc.cgi_ext[CGIsetup->fileEXtension];
+
+        //set environment variables
+        std::string RM = "REQUEST_METHOD=" + request.getMethod();
+        std::string CL = "CONTENT_LENGTH=" + request.getValue("Content_Length");//le script sait combien lire depuis stdin
+        std::string CT = "CONTENT_TYPE=" + request.getValue("Content_Type");//le script sait comment parser le body
+        std::string SN = "SCRIPT_NAME=" + request.getPath();//chemin du scrpt
+        std::string PI = "PATH_INFO=" + request.getPathinfo();
+        std::string SP = "SERVER_PROTOCOL=" + request.getVersion();
+        std::string QS = "QUERY_STRING=" + request.getQuery();
+        std::string GI = "GATEWAY_INTERFACE=CGI/1.1";
+
+        char *env[] = {
+            (char*)RM.c_str(),
+            (char*)CL.c_str(),
+            (char*)CT.c_str(),
+            (char*)SN.c_str(),
+            (char*)PI.c_str(),
+            (char*)SP.c_str(),
+            (char*)QS.c_str(),
+            (char*)GI.c_str(),
+            NULL
+        };
+        CGIsetup->env = new char *[9];
+        for(int i = 0; env[i]; i++){
+            CGIsetup->env[i] = strdup(env[i]);
+        }
+        CGIsetup->env[8] = NULL;
+        char *args[] = {
+            (char*)CGIsetup->cgiPath.c_str(),
+            (char*)CGIsetup->scriptPath.c_str(),
+            NULL
+        };
+        CGIsetup->args = new char *[3];
+        for(int i = 0; args[i]; i++){
+            CGIsetup->args[i] = strdup(args[i]);
+        }
+        CGIsetup->args[2] = NULL;
+}
+
+void setEXEC(EXECsetUP *EXECsetup){
+    if(pipe(EXECsetup->in_pipe) < 0 || pipe(EXECsetup->out_pipe) < 0)
+        throw 500;
+    EXECsetup->pid = fork();
+    if(EXECsetup->pid < 0)
+        throw 500;
+    EXECsetup->start = getTimeMs();
+}
+
+void execScript(EXECsetUP EXECsetup, CGIsetUP CGIsetup){
+
+    close(EXECsetup.in_pipe[1]);
+    dup2(EXECsetup.in_pipe[0], STDIN_FILENO);// seul dup2 peut remplace stdin out
+    close(EXECsetup.out_pipe[0]);
+    dup2(EXECsetup.out_pipe[1], STDOUT_FILENO);
+    
+    execve(CGIsetup.cgiPath.c_str(), CGIsetup.args, CGIsetup.env);//PATH name , args, env;
+    perror("execve failed");
+    exit(1);
+}
+
+void writeToScript(HttpRequestParser request, EXECsetUP EXECsetup){
+
+    close(EXECsetup.in_pipe[0]);
+    close(EXECsetup.out_pipe[1]);
 
     std::string body = request.getBody();
-    write(in_pipe[1], body.c_str(), body.size());
-    close(in_pipe[1]);
-    //construire la repense ;
-    char buffer[1000];
-    std::string output;
-    int bytes;
-    while((bytes = read(out_pipe[0], buffer, sizeof(buffer))) > 0){
-        output.append(buffer, bytes);
+    if(write(EXECsetup.in_pipe[1], body.c_str(), body.size()) < 0 )
+        throw 500;
+    close(EXECsetup.in_pipe[1]);
+}
+
+void readFromScript(EXECsetUP EXECsetup){
+        char buffer[1000];
+        int bytes;
+        while((bytes = read(EXECsetup.out_pipe[0], buffer, sizeof(buffer))) > 0){
+            EXECsetup.scriptOut.append(buffer, bytes);
+        }
+        close(EXECsetup.out_pipe[0]);
+}
+
+std::string scriptResonse(EXECsetUP EXECsetup){
+    if(EXECsetup.scriptOut.find("Content-Type") == std::string::npos)
+        return "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\n\r\n" + EXECsetup.scriptOut;
+    return "HTTP/1.1 200 OK\r\n" + EXECsetup.scriptOut;
+}
+
+void deleteEnv(CGIsetUP &CGIsetup){
+    for(int i = 0; CGIsetup.env[i]; i++){
+        free(CGIsetup.env[i]);
+        free(CGIsetup.args[i]);
     }
+    delete CGIsetup.env;
+    delete CGIsetup.args;
+}
 
-    close(out_pipe[0]);
-    int status;
+std::string response::executeCGI(){
+    try{
+
+        CGIsetUP CGIsetup;
+        EXECsetUP EXECsetup;
 
 
-    while(1){
-    int result = waitpid(pid, &status, WNOHANG);
-    if(WIFEXITED(status) && WEXITSTATUS(status) != 0)
-        return error(500);
-    if(result < 0)
-        return error(500);
-    if(result > 0)
-        break;
-    if(getTimeMs() - start > 5000)
-    {
-        kill(pid, SIGKILL);
-        waitpid(pid, &status, 0);
-        return error(504);
+        setCGI(request, &CGIsetup, loc);
+        setEXEC(&EXECsetup);
+
+        if(EXECsetup.pid == 0)
+            execScript(EXECsetup, CGIsetup);
+        
+        writeToScript(request, EXECsetup);
+        checkTimeout(EXECsetup.pid, EXECsetup.start);
+        readFromScript(EXECsetup);
+        deleteEnv(CGIsetup);
+
+        return scriptResonse(EXECsetup);
     }
-
+    catch (int code){
+        return error(code);
     }
-    if(output.find("Content-Type") == std::string::npos)
-        return "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\n\r\n" + output;
-    return "HTTP/1.1 200 OK\r\n" + output;
 }
 
 std::string response::handlePOST(){
