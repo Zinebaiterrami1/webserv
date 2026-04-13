@@ -40,9 +40,9 @@ public:
     std::string makeResponse();
     std::string buildErrorResponse(int code);
     std::string getStatusMessage(int code);
-std::string saveToFile(HttpRequestParser &request, LocationConfig loc) ;
+    std::string saveToFile(HttpRequestParser &request, LocationConfig loc) ;
 
-   std::string buildFullPath();
+    std::string buildFullPath();
     bool isValidPath(const std::string& path);
     bool isDirectory(const std::string& path);
     std::string handleDirectory(std::string path);

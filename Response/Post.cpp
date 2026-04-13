@@ -8,9 +8,19 @@ bool isValideNumber(const std::string &str){
     return true;
 }
 
+std::string extractfile(std::string requestPath){
+    if(requestPath.find("/uploads/") != std::string::npos)
+        return requestPath.substr(8);
+    return requestPath;
+}
+
 std::string response::saveToFile(HttpRequestParser &request, LocationConfig loc){
-    std::string path = loc.upload_path + "/upload.txt";
-    std::cout << "path" << path << std::endl;
+    std::string path;
+    if(!loc.upload_path.empty())
+        path = loc.upload_path + extractfile(request.getPath());
+    else 
+        path = loc.root + request.getPath();
+    std::cout <<  "\033[31m" << "path : " << path << "\033[0m" << std::endl;
     std::ofstream file(path.c_str(), std::ios::binary);
     if(!file.is_open())
         return buildErrorResponse(500);
@@ -221,8 +231,16 @@ std::string response::executeCGI(){
     }
 }
 
-std::string response::handlePOST(){
+std::string response::handlePOST(){ 
+    std::cout << "\033[34m" << "cgi_pass :" << loc.cgi_pass << "\033[0m" << "\n";
+    std::cout << "\033[34m" << "path : " << loc.path << "\033[0m" << "\n";
+    std::cout << "\033[34m" << "root : " << loc.root << "\033[0m" << "\n";
+    std::cout << "\033[34m" << "upload path : " << loc.upload_path << "\033[0m" << "\n";
+    std::cout << "\033[34m" << "autoindex : " << loc.autoindex << "\033[0m" << "\n";
+    std::cout << "\033[34m" << "\033[0m" << "\n";
 
+    std::cout << "\033[31m" << "REQUEST :" << "\033[0m" << "\n";
+    request.print();
     std::string errorResponse = errorhandling();
     if(!errorResponse.empty())
         return errorResponse;
