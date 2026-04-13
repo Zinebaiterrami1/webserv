@@ -1,47 +1,141 @@
 #include "Response.hpp"
+#include <sys/stat.h>
+#include <fstream>
+#include <sstream>
 
-std::string response::handleGet() {
 
-    if (request.getMethod() != "GET")
-        return error(405);
+std::string response::getStatusMessage(int code)
+{
+    switch (code)
+    {
+        case 400: return "Bad Request";
+        case 403: return "Forbidden";
+        case 404: return "Not Found";
+        case 405: return "Method Not Allowed";
+        case 408: return "Request Timeout";
+        case 413: return "Payload Too Large";
+        case 415: return "Unsupported Media Type";
+        case 500: return "Internal Server Error";
+        case 504: return "Gateway Timeout";
+        case 505: return "HTTP Version Not Supported";
+        default:  return "Unknown Error";
+    }
+}
 
-    std::string fullPath = loc.root;
-    std::cout << "Location root 1é: " << loc.root << std::endl;
+std::string response::buildErrorResponse(int code)
+{
+    std::string body;
+    std::string path;
 
-    std::string reqPath = request.getPath();
+    std::map<int, std::string>::const_iterator it;
 
-    if (reqPath == "/") {
-        fullPath += "/";
-        fullPath += serverConfig->index.empty() ? "index.html" : serverConfig->index;
-    } else {
-        if (reqPath[0] != '/')
-            fullPath += "/";
-        fullPath += reqPath;
+    it = serverConfig->error_pages.find(code);
+
+    if (it != serverConfig->error_pages.end())
+    {
+        path = it->second;
+
+        std::string fullPath;
+
+        if (!path.empty() && path[0] == '.')
+            fullPath = path;
+        else
+            fullPath = loc.root + "/" + path;
+
+        body = readFile(fullPath);
     }
 
+    if (body.empty())
+    {
+        std::ostringstream oss;
+        oss << "<html><head><title>Error " << code << "</title></head>"
+            << "<body><h1>" << code << " - " << getStatusMessage(code)
+            << "</h1></body></html>";
+
+        body = oss.str();
+    }
+
+    std::ostringstream sizeStream;
+    sizeStream << body.size();
+
+    std::ostringstream codeStream;
+    codeStream << code;
+
+    std::string response =
+        "HTTP/1.1 " + codeStream.str() + " " + getStatusMessage(code) + "\r\n"
+        "Content-Type: text/html\r\n"
+        "Content-Length: " + sizeStream.str() + "\r\n"
+        "Connection: close\r\n"
+        "\r\n" + body;
+
+    return response;
+}
+
+// bool isValideNumber(const std::string &str){
+//     for(size_t i = 0; i < str.size(); i++){
+//         if(!isdigit(str[i]) || str[i] == '-')
+//             return false;
+//     }
+//     return true;
+// }
+
+bool response::isValidPath(const std::string& path)
+{
     struct stat st;
-    if (stat(fullPath.c_str(), &st) == -1)
-        return error(404);
+    return (stat(path.c_str(), &st) != -1);
+}
 
-    if (S_ISDIR(st.st_mode)) {
-        if (fullPath[fullPath.size() - 1] != '/')
-            fullPath += "/";
-        fullPath += serverConfig->index.empty() ? "index.html" : serverConfig->index;
+bool response::isDirectory(const std::string& path)
+{
+    struct stat st;
+    stat(path.c_str(), &st);
+    return S_ISDIR(st.st_mode);
+}
 
-        if (stat(fullPath.c_str(), &st) == -1)
-            return error(403);
-    }
+std::string response::handleDirectory(std::string path)
+{
+    if (path[path.size() - 1] != '/')
+        path += "/";
 
-    std::ifstream file(fullPath.c_str(), std::ios::binary);
+    path += serverConfig->index.empty() ? "index.html" : serverConfig->index;
+
+    return path;
+}
+
+std::string response::readFile(const std::string& path)
+{
+    std::ifstream file(path.c_str(), std::ios::binary);
     if (!file.is_open())
-        return error(500);
+        return "";
 
     std::stringstream buffer;
     buffer << file.rdbuf();
-    std::string body = buffer.str();
 
-    std::string contentType = "text/html";
+    return buffer.str();
+}
 
+std::string response::getContentType(const std::string& path)
+{
+    if (path.find(".html") != std::string::npos)
+        return "text/html";
+    else if (path.find(".css") != std::string::npos)
+        return "text/css";
+    else if (path.find(".js") != std::string::npos)
+        return "application/javascript";
+    else if (path.find(".png") != std::string::npos)
+        return "image/png";
+    else if (path.find(".jpg") != std::string::npos || path.find(".jpeg") != std::string::npos)
+        return "image/jpeg";
+    else if (path.find(".gif") != std::string::npos)
+        return "image/gif";
+    else if (path.find(".txt") != std::string::npos)
+        return "text/plain";
+
+    return "application/octet-stream";
+}
+
+std::string response::buildResponse(const std::string& body, const std::string& contentType)
+{
     std::stringstream ss;
     ss << body.size();
 
@@ -49,4 +143,45 @@ std::string response::handleGet() {
            "Content-Type: " + contentType + "\r\n"
            "Content-Length: " + ss.str() + "\r\n"
            "\r\n" + body;
+}
+std::string response::buildFullPath()
+{
+    std::string path = request.getPath();
+
+    if (path.empty())
+        return "";
+
+    std::string fullPath = loc.root + path;
+
+    return fullPath;
+}
+
+std::string response::handleGet()
+{
+    if (request.getMethod() != "GET")
+        return buildErrorResponse(405);
+
+    std::string fullPath = buildFullPath();
+
+    if (!isValidPath(fullPath))
+        return buildErrorResponse(404);
+
+    if (isDirectory(fullPath))
+        fullPath = handleDirectory(fullPath);
+
+    if (!isValidPath(fullPath))
+        return buildErrorResponse(403);
+
+    std::string ext;
+    size_t dot = fullPath.find_last_of('.');
+    if (dot != std::string::npos)
+        ext = fullPath.substr(dot);
+
+    std::string body = readFile(fullPath);
+    if (body.empty())
+        return buildErrorResponse(500);
+
+    std::string contentType = getContentType(fullPath);
+
+    return buildResponse(body, contentType);
 }

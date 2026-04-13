@@ -1,27 +1,5 @@
 #include "Response.hpp"
 
-
-std::string getStatusMessage(int code){
-    switch(code){
-        case 405: return "Methode Not Allowed";
-        case 411: return "lengh Required";
-        case 400: return "Bad Request";//lenght not number
-        case 413: return "Payload Too Large"; // content-lenght > MAX_BODY_SIZE
-        // case 415 return "Unsupported Media Type"; // content-type not supported
-        default: return "Internal Server Error";
-    }
-}
-
-std::string error(int code){
-    // return "HTTP/1.1 " + std::to_string(code) + " " + getStatusMessage(code) + "\r\n\r\n";
-    if(code == 405)
-        // return "HTTP/1.1 405 Methode Not Allowed\r\nAllow: " + loc.allowed_methods + "\r\nContent-Length: 0\r\n\r\n";
-        return "HTTP/1.1 405 Methode Not Allowed\r\nContent-Length: 0\r\n\r\n";
-    std::ostringstream oss;
-    oss << code;
-    return "HTTP/1.1 " + oss.str() + " " + getStatusMessage(code) + "\r\nContent-Length: 0\r\n\r\n";
-}
-
 bool isValideNumber(const std::string &str){
     for(size_t i = 0; i < str.size(); i++){
         if(!isdigit(str[i]))
@@ -30,11 +8,12 @@ bool isValideNumber(const std::string &str){
     return true;
 }
 
-std::string saveToFile(HttpRequestParser &request, LocationConfig loc){
+std::string response::saveToFile(HttpRequestParser &request, LocationConfig loc){
     std::string path = loc.upload_path + "/upload.txt";
+    std::cout << "path" << path << std::endl;
     std::ofstream file(path.c_str(), std::ios::binary);
     if(!file.is_open())
-        return error(500);
+        return buildErrorResponse(500);
     file.write(request.getBody().c_str(), request.getBody().size());
     file.close();
     return "HTTP/1.1 201 Created\r\nContent-Length: 0\r\n\r\n";
@@ -44,17 +23,17 @@ std::string response::errorhandling(){
     if (std::find(loc.allowed_methods.begin(),
                   loc.allowed_methods.end(),
                   request.getMethod()) == loc.allowed_methods.end())
-        return error(405);
+        return buildErrorResponse(405);
     if(request.getValue("Content-Length").empty())//Si le client ne met pas Content-Length → serveur ne sait pas quand s’arrêter → impossible de lire le body correctement → il renvoie 411 Length Required
-        return error(411);
+        return buildErrorResponse(411);
     if(!isValideNumber(request.getValue("Content-Length"))) //Si le client met un Content-Length qui n’est pas un nombre → serveur ne peut pas lire le body correctement → il renvoie 400 Bad Request
-        return error(400);
+        return buildErrorResponse(400);
     if((size_t)atoi(request.getValue("Content-Length").c_str()) > serverConfig->client_max_body_size) //koukou // est ce quil est tjr dans config file ?   //Si le client met
-        return error(413);
+        return buildErrorResponse(413);
     // if(request.hasHeader("Content-Type") && !isValidContentType(request.getHeader("Content-Type"))) //Si le client met un Content-Type qui n’est pas supporté par le serveur → serveur ne peut pas traiter la requête → il renvoie 415 Unsupported Media Type
-    //     return error(415);
+    //     return buildErrorResponse(415);
     if(request.getBody().size() != (size_t)atoi(request.getValue("Content-Length").c_str())) //incomplet body or body to long 
-        return error(400);
+        return buildErrorResponse(400);
     return "";
 }
 
@@ -238,7 +217,7 @@ std::string response::executeCGI(){
         return scriptResonse(EXECsetup);
     }
     catch (int code){
-        return error(code);
+        return buildErrorResponse(code);
     }
 }
 
