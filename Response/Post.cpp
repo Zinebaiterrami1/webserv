@@ -1,12 +1,12 @@
 #include "Response.hpp"
 
-bool isValideNumber(const std::string &str){
-    for(size_t i = 0; i < str.size(); i++){
-        if(!isdigit(str[i]))
-            return false;
-    }
-    return true;
-}
+// bool isValideNumber(const std::string &str){
+//     for(size_t i = 0; i < str.size(); i++){
+//         if(!isdigit(str[i]))
+//             return false;
+//     }
+//     return true;
+// }
 
 std::string extractfile(std::string requestPath){
     if(requestPath.find("/uploads/") != std::string::npos)
@@ -23,7 +23,7 @@ std::string response::saveToFile(HttpRequestParser &request, LocationConfig loc)
     std::cout <<  "\033[31m" << "path : " << path << "\033[0m" << std::endl;
     std::ofstream file(path.c_str(), std::ios::binary);
     if(!file.is_open())
-        return buildErrorResponse(500);
+        throw 500;
     file.write(request.getBody().c_str(), request.getBody().size());
     file.close();
     return "HTTP/1.1 201 Created\r\nContent-Length: 0\r\n\r\n";
@@ -33,17 +33,17 @@ std::string response::errorhandling(){
     if (std::find(loc.allowed_methods.begin(),
                   loc.allowed_methods.end(),
                   request.getMethod()) == loc.allowed_methods.end())
-        return buildErrorResponse(405);
+        throw 405;
     if(request.getValue("Content-Length").empty())//Si le client ne met pas Content-Length → serveur ne sait pas quand s’arrêter → impossible de lire le body correctement → il renvoie 411 Length Required
-        return buildErrorResponse(411);
-    if(!isValideNumber(request.getValue("Content-Length"))) //Si le client met un Content-Length qui n’est pas un nombre → serveur ne peut pas lire le body correctement → il renvoie 400 Bad Request
-        return buildErrorResponse(400);
+        throw 411;
+    // if(!isValideNumber(request.getValue("Content-Length"))) //Si le client met un Content-Length qui n’est pas un nombre → serveur ne peut pas lire le body correctement → il renvoie 400 Bad Request
+    //     throw 400;
     if((size_t)atoi(request.getValue("Content-Length").c_str()) > serverConfig->client_max_body_size) //koukou // est ce quil est tjr dans config file ?   //Si le client met
-        return buildErrorResponse(413);
+        throw 413;
     // if(request.hasHeader("Content-Type") && !isValidContentType(request.getHeader("Content-Type"))) //Si le client met un Content-Type qui n’est pas supporté par le serveur → serveur ne peut pas traiter la requête → il renvoie 415 Unsupported Media Type
-    //     return buildErrorResponse(415);
+    //     throw 415;
     if(request.getBody().size() != (size_t)atoi(request.getValue("Content-Length").c_str())) //incomplet body or body to long 
-        return buildErrorResponse(400);
+        throw 400;
     return "";
 }
 
@@ -103,14 +103,13 @@ struct EXECsetUP{
 };
 
 
-
-
 void setCGI(HttpRequestParser request, CGIsetUP *CGIsetup, LocationConfig loc){
         CGIsetup->fileEXtension = getExtension(request.getPath());//return path from URL (GET /cgi-bin/test.py HTTP/1.1) => /cgi-bin/test.py
-        if(loc.cgi_ext.find(CGIsetup->fileEXtension) == loc.cgi_ext.end())//415 Unsupported Media type
-            throw 415;
+        // if(loc.cgi_ext.find(CGIsetup->fileEXtension) == loc.cgi_ext.end())//415 Unsupported Media type
+        //     throw 415;
         CGIsetup->scriptPath = loc.root + request.getPath();
-        CGIsetup->cgiPath = loc.cgi_ext[CGIsetup->fileEXtension];
+        // CGIsetup->cgiPath = loc.cgi_ext[CGIsetup->fileEXtension];
+        CGIsetup->cgiPath = "/usr/bin/python3";
 
         //set environment variables
         std::string RM = "REQUEST_METHOD=" + request.getMethod();
@@ -134,18 +133,23 @@ void setCGI(HttpRequestParser request, CGIsetUP *CGIsetup, LocationConfig loc){
             NULL
         };
         CGIsetup->env = new char *[9];
-        for(int i = 0; env[i]; i++){
-            CGIsetup->env[i] = strdup(env[i]);
+        int i = 0;
+        for(; env[i]; i++){
+            CGIsetup->env[i] = new char[strlen(env[i]) + 1];
+            strcpy(CGIsetup->env[i], env[i]);
         }
         CGIsetup->env[8] = NULL;
+
         char *args[] = {
             (char*)CGIsetup->cgiPath.c_str(),
             (char*)CGIsetup->scriptPath.c_str(),
             NULL
         };
         CGIsetup->args = new char *[3];
-        for(int i = 0; args[i]; i++){
-            CGIsetup->args[i] = strdup(args[i]);
+        i = 0;
+        for(; args[i]; i++){
+            CGIsetup->args[i] = new char[strlen(args[i]) + 1];
+            strcpy(CGIsetup->args[i], args[i]);
         }
         CGIsetup->args[2] = NULL;
 }
@@ -159,19 +163,22 @@ void setEXEC(EXECsetUP *EXECsetup){
     EXECsetup->start = getTimeMs();
 }
 
-void execScript(EXECsetUP EXECsetup, CGIsetUP CGIsetup){
+void execScript(EXECsetUP &EXECsetup, CGIsetUP &CGIsetup){
 
     close(EXECsetup.in_pipe[1]);
     dup2(EXECsetup.in_pipe[0], STDIN_FILENO);// seul dup2 peut remplace stdin out
+    close(EXECsetup.in_pipe[0]);
+    
     close(EXECsetup.out_pipe[0]);
     dup2(EXECsetup.out_pipe[1], STDOUT_FILENO);
-    
+    close(EXECsetup.out_pipe[1]);
+
     execve(CGIsetup.cgiPath.c_str(), CGIsetup.args, CGIsetup.env);//PATH name , args, env;
     perror("execve failed");
     exit(1);
 }
 
-void writeToScript(HttpRequestParser request, EXECsetUP EXECsetup){
+void writeToScript(HttpRequestParser request, EXECsetUP &EXECsetup){
 
     close(EXECsetup.in_pipe[0]);
     close(EXECsetup.out_pipe[1]);
@@ -182,7 +189,7 @@ void writeToScript(HttpRequestParser request, EXECsetUP EXECsetup){
     close(EXECsetup.in_pipe[1]);
 }
 
-void readFromScript(EXECsetUP EXECsetup){
+void readFromScript(EXECsetUP &EXECsetup){
         char buffer[1000];
         int bytes;
         while((bytes = read(EXECsetup.out_pipe[0], buffer, sizeof(buffer))) > 0){
@@ -191,62 +198,70 @@ void readFromScript(EXECsetUP EXECsetup){
         close(EXECsetup.out_pipe[0]);
 }
 
-std::string scriptResonse(EXECsetUP EXECsetup){
+std::string scriptResonse(EXECsetUP &EXECsetup){
     if(EXECsetup.scriptOut.find("Content-Type") == std::string::npos)
-        return "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\n\r\n" + EXECsetup.scriptOut;
-    return "HTTP/1.1 200 OK\r\n" + EXECsetup.scriptOut;
+        return "HTTP/1.1 200 OK\r\n"
+                "Content-Type: text/html\r\n\r\n"
+                // "Connection: close\r\n\r\n"
+                + EXECsetup.scriptOut;
+    return "HTTP/1.1 200 OK\r\n"
+            // "Connection: close\r\n\r\n"
+            + EXECsetup.scriptOut;
 }
 
 void deleteEnv(CGIsetUP &CGIsetup){
     for(int i = 0; CGIsetup.env[i]; i++){
-        free(CGIsetup.env[i]);
-        free(CGIsetup.args[i]);
+        delete[] (CGIsetup.env[i]);
     }
-    delete CGIsetup.env;
-    delete CGIsetup.args;
+    for(int i = 0; CGIsetup.args[i]; i++){
+        delete[] (CGIsetup.args[i]);
+    }
+    delete[] CGIsetup.env;
+    delete[] CGIsetup.args;
 }
 
 std::string response::executeCGI(){
-    try{
 
-        CGIsetUP CGIsetup;
-        EXECsetUP EXECsetup;
+    CGIsetUP CGIsetup;
+    EXECsetUP EXECsetup;
+    
+    
+    setCGI(request, &CGIsetup, loc);
+    setEXEC(&EXECsetup);
+    
+    if(EXECsetup.pid == 0)
+        execScript(EXECsetup, CGIsetup);
+    
+    writeToScript(request, EXECsetup);
+    checkTimeout(EXECsetup.pid, EXECsetup.start);
+    readFromScript(EXECsetup);
+    deleteEnv(CGIsetup);
+    // std::cout << "\033[33m" << "ana hader " << "\033[0m" << "\n";
 
+    return scriptResonse(EXECsetup);
 
-        setCGI(request, &CGIsetup, loc);
-        setEXEC(&EXECsetup);
-
-        if(EXECsetup.pid == 0)
-            execScript(EXECsetup, CGIsetup);
-        
-        writeToScript(request, EXECsetup);
-        checkTimeout(EXECsetup.pid, EXECsetup.start);
-        readFromScript(EXECsetup);
-        deleteEnv(CGIsetup);
-
-        return scriptResonse(EXECsetup);
-    }
-    catch (int code){
-        return buildErrorResponse(code);
-    }
 }
 
 std::string response::handlePOST(){ 
-    std::cout << "\033[34m" << "cgi_pass :" << loc.cgi_pass << "\033[0m" << "\n";
-    std::cout << "\033[34m" << "path : " << loc.path << "\033[0m" << "\n";
-    std::cout << "\033[34m" << "root : " << loc.root << "\033[0m" << "\n";
-    std::cout << "\033[34m" << "upload path : " << loc.upload_path << "\033[0m" << "\n";
-    std::cout << "\033[34m" << "autoindex : " << loc.autoindex << "\033[0m" << "\n";
-    std::cout << "\033[34m" << "\033[0m" << "\n";
+    try{
+        std::cout << "\033[34m" << "cgi_pass :" << loc.cgi_pass << "\033[0m" << "\n";
+        // std::cout << "\033[34m" << "cgi_ext :" << loc.cgi_ext.begin()->second << "\033[0m" << "\n";
+        std::cout << "\033[34m" << "path : " << loc.path << "\033[0m" << "\n";
+        std::cout << "\033[34m" << "root : " << loc.root << "\033[0m" << "\n";
+        std::cout << "\033[34m" << "upload path : " << loc.upload_path << "\033[0m" << "\n";
+        std::cout << "\033[34m" << "autoindex : " << loc.autoindex << "\033[0m" << "\n";
+        std::cout << "\033[34m" << "\033[0m" << "\n";
 
-    std::cout << "\033[31m" << "REQUEST :" << "\033[0m" << "\n";
-    request.print();
-    std::string errorResponse = errorhandling();
-    if(!errorResponse.empty())
-        return errorResponse;
-    std::string ext = getExtension(request.getPath());
-    if(loc.cgi_ext.find(ext) != loc.cgi_ext.end())
-        return executeCGI();
-    return saveToFile(request, getLocation());
+        std::cout << "\033[31m" << "REQUEST :" << "\033[0m" << "\n";
+        request.print();
+
+        errorhandling();
+        std::string ext = getExtension(request.getPath());
+        // if(loc.cgi_ext.find(ext) != loc.cgi_ext.end())
+            return executeCGI();
+        return saveToFile(request, getLocation());
+    }
+    catch(int code){
+        return buildErrorResponse(code);
+    }
 }
-

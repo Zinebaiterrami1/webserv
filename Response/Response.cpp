@@ -36,7 +36,7 @@ std::string response::makeResponse() {
         return handleDelete();
     if (method == "POST")
         return handlePOST();
-
+    
     return buildErrorResponse(405);
 }
 

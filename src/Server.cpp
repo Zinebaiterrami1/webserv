@@ -270,6 +270,7 @@ void Server::handleClient(int fd)
             // //generate response based on parsed data
             // std::string response = Response.makeResponse();
             connections[fd].response = Response.makeResponse();
+            
             connections[fd].bytes_sent = 0;
             struct epoll_event ev;
             ev.events = EPOLLOUT | EPOLLRDHUP;
