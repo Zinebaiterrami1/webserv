@@ -158,30 +158,42 @@ std::string response::buildFullPath()
 
 std::string response::handleGet()
 {
-    if (request.getMethod() != "GET")
-        return buildErrorResponse(405);
+    try
+    {
+        loc = getLocation();
 
-    std::string fullPath = buildFullPath();
+        if (request.getMethod() != "GET")
+            throw 405;
 
-    if (!isValidPath(fullPath))
-        return buildErrorResponse(404);
+        std::string ext = getExtension(request.getPath());
 
-    if (isDirectory(fullPath))
-        fullPath = handleDirectory(fullPath);
+        // CGI GET
+        if (loc.path == ext && !loc.cgi_pass.empty())
+            return executeCGI();
 
-    if (!isValidPath(fullPath))
-        return buildErrorResponse(403);
+        // Static file
+        std::string fullPath = buildFullPath();
 
-    std::string ext;
-    size_t dot = fullPath.find_last_of('.');
-    if (dot != std::string::npos)
-        ext = fullPath.substr(dot);
+        if (!isValidPath(fullPath))
+            throw 404;
 
-    std::string body = readFile(fullPath);
-    if (body.empty())
-        return buildErrorResponse(500);
+        if (isDirectory(fullPath))
+            fullPath = handleDirectory(fullPath);
 
-    std::string contentType = getContentType(fullPath);
+        if (!isValidPath(fullPath))
+            throw 403;
 
-    return buildResponse(body, contentType);
+        std::string body = readFile(fullPath);
+
+        if (body.empty())
+            throw 500;
+
+        std::string contentType = getContentType(fullPath);
+
+        return buildResponse(body, contentType);
+    }
+    catch (int code)
+    {
+        return buildErrorResponse(code);
+    }
 }
