@@ -68,7 +68,7 @@ void checkTimeout(pid_t pid, double start){
         int status = 0;
         int result = waitpid(pid, &status, WNOHANG);
         if(result < 0)
-        throw 500;
+            throw 500;
         if(result > 0)
         {
             if(WIFEXITED(status) && WEXITSTATUS(status) != 0)
@@ -83,6 +83,8 @@ void checkTimeout(pid_t pid, double start){
         }
         usleep(10000);//10ms
     }
+    std::cout << "\033[33m" << "ana hader " << "\033[0m" << "\n";
+
 }
 
 struct CGIsetUP{
@@ -105,11 +107,10 @@ struct EXECsetUP{
 
 void setCGI(HttpRequestParser request, CGIsetUP *CGIsetup, LocationConfig loc){
         CGIsetup->fileEXtension = getExtension(request.getPath());//return path from URL (GET /cgi-bin/test.py HTTP/1.1) => /cgi-bin/test.py
-        // if(loc.cgi_ext.find(CGIsetup->fileEXtension) == loc.cgi_ext.end())//415 Unsupported Media type
-        //     throw 415;
+        if(loc.cgi_ext.find(CGIsetup->fileEXtension) == loc.cgi_ext.end())//415 Unsupported Media type
+            throw 415;
         CGIsetup->scriptPath = loc.root + request.getPath();
-        // CGIsetup->cgiPath = loc.cgi_ext[CGIsetup->fileEXtension];
-        CGIsetup->cgiPath = "/usr/bin/python3";
+        CGIsetup->cgiPath = loc.cgi_ext[CGIsetup->fileEXtension];
 
         //set environment variables
         std::string RM = "REQUEST_METHOD=" + request.getMethod();
@@ -186,6 +187,7 @@ void writeToScript(HttpRequestParser request, EXECsetUP &EXECsetup){
     std::string body = request.getBody();
     if(write(EXECsetup.in_pipe[1], body.c_str(), body.size()) < 0 )
         throw 500;
+    
     close(EXECsetup.in_pipe[1]);
 }
 
@@ -198,17 +200,92 @@ void readFromScript(EXECsetUP &EXECsetup){
         close(EXECsetup.out_pipe[0]);
 }
 
-std::string scriptResonse(EXECsetUP &EXECsetup){
-    if(EXECsetup.scriptOut.find("Content-Type") == std::string::npos)
-        return "HTTP/1.1 200 OK\r\n"
-                "Content-Type: text/html\r\n\r\n"
-                // "Connection: close\r\n\r\n"
-                + EXECsetup.scriptOut;
-    return "HTTP/1.1 200 OK\r\n"
-            // "Connection: close\r\n\r\n"
-            + EXECsetup.scriptOut;
+std::string scriptResponse(EXECsetUP &EXECsetup){
+    std::ostringstream response;
+    if(EXECsetup.scriptOut.find("Content-Type") == std::string::npos 
+        && EXECsetup.scriptOut.find("Content-type") == std::string::npos){
+        response << "HTTP/1.1 200 OK\r\n"
+                << "Content-Type: text/html\r\n"
+                << "Content-Length: "
+                // << "Connection: close\r\n"
+                << EXECsetup.scriptOut.length() 
+                << "\r\n\r\n";
+            // std::cout << "\033[34m" << EXECsetup.scriptOut << "\n" << "\033[0m";
+        return response.str() + EXECsetup.scriptOut + "\n";
+    }
+    response << "HTTP/1.1 200 OK\r\n"
+            << "Content-Length: "
+            << EXECsetup.scriptOut.length()
+            << "\r\n"
+            << EXECsetup.scriptOut + "\n";
+    return response.str();
 }
+/*std::string scriptResponse(EXECsetUP &exec)
+{
+    std::string &out = exec.scriptOut;
 
+    // 🔹 Trouver séparation headers / body CGI
+    size_t pos = out.find("\r\n\r\n");
+    size_t sep_len = 4;
+
+    if (pos == std::string::npos)
+    {
+        pos = out.find("\n\n");
+        sep_len = 2;
+    }
+
+    std::string cgi_headers;
+    std::string body;
+
+    if (pos != std::string::npos)
+    {
+        cgi_headers = out.substr(0, pos);
+        body = out.substr(pos + sep_len);
+    }
+    else
+    {
+        // aucun header CGI → tout est body
+        body = out;
+    }
+
+    // 🔹 Parser headers CGI
+    std::istringstream iss(cgi_headers);
+    std::string line;
+    std::string content_type = "text/html";
+    std::string status = "200 OK";
+
+    while (std::getline(iss, line))
+    {
+        if (!line.empty() && line[line.size() - 1] == '\r')
+            line.erase(line.size() - 1);
+
+        std::string lower = line;
+        std::transform(lower.begin(), lower.end(), lower.begin(), ::tolower);
+
+        if (lower.find("content-type:") == 0)
+            content_type = line.substr(line.find(":") + 1);
+        else if (lower.find("status:") == 0)
+            status = line.substr(line.find(":") + 1);
+    }
+
+    // 🔹 Nettoyer espaces
+    while (!content_type.empty() && content_type[0] == ' ')
+        content_type.erase(0, 1);
+    while (!status.empty() && status[0] == ' ')
+        status.erase(0, 1);
+
+    // 🔹 Construire réponse HTTP
+    std::ostringstream response;
+
+    response << "HTTP/1.1 " << status << "\r\n";
+    response << "Content-Type: " << content_type << "\r\n";
+    response << "Content-Length: " << body.size() << "\r\n";
+    response << "Connection: close\r\n";
+    response << "\r\n";
+    response << body;
+
+    return response.str();
+}*/
 void deleteEnv(CGIsetUP &CGIsetup){
     for(int i = 0; CGIsetup.env[i]; i++){
         delete[] (CGIsetup.env[i]);
@@ -236,10 +313,8 @@ std::string response::executeCGI(){
     checkTimeout(EXECsetup.pid, EXECsetup.start);
     readFromScript(EXECsetup);
     deleteEnv(CGIsetup);
-    // std::cout << "\033[33m" << "ana hader " << "\033[0m" << "\n";
 
-    return scriptResonse(EXECsetup);
-
+    return scriptResponse(EXECsetup);
 }
 
 std::string response::handlePOST(){ 
@@ -270,7 +345,7 @@ std::string response::handlePOST(){
 
         errorhandling();
         std::string ext = getExtension(request.getPath());
-        // if(loc.cgi_ext.find(ext) != loc.cgi_ext.end())
+        if(loc.cgi_ext.find(ext) != loc.cgi_ext.end())
             return executeCGI();
         return saveToFile(request, getLocation());
     }

@@ -1,5 +1,5 @@
 #!/usr/bin/python3
 
 print("Content-Type: text/html")
-print()
-print("<h1>Hello CGI Works</h1>")
+print()  # important empty line
+print("<h1>Python CGI works 🚀</h1>")
