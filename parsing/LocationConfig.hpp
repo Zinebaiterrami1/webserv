@@ -7,6 +7,8 @@
 class LocationConfig
 {
     public :
+        LocationConfig() : autoindex(false) {}
+
         std::string path;
         std::string root;
         std::vector<std::string> allowed_methods;

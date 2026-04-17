@@ -15,8 +15,36 @@ void response::setConfig(const ServerConfig &config)
     serverConfig = &config; //new method
 }
 
-LocationConfig response::getLocation()const {
-    return loc;
+
+LocationConfig response::getLocation() const
+{
+    std::string path = request.getPath();
+    std::string ext = getExtension(path);
+
+    for (size_t i = 0; i < serverConfig->locations.size(); i++)
+    {
+        if (serverConfig->locations[i].path == ext)
+            return serverConfig->locations[i];
+    }
+
+    const LocationConfig* best = NULL;
+    size_t bestLen = 0;
+
+    for (size_t i = 0; i < serverConfig->locations.size(); i++)
+    {
+        const std::string& locPath = serverConfig->locations[i].path;
+
+        if (path.find(locPath) == 0 && locPath.length() > bestLen)
+        {
+            best = &serverConfig->locations[i];
+            bestLen = locPath.length();
+        }
+    }
+
+    if (best)
+        return *best;
+
+    throw 404;
 }
 
 HttpRequestParser response::getRequest()const {

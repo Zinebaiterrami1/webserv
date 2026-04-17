@@ -244,8 +244,21 @@ std::string response::executeCGI(){
 
 std::string response::handlePOST(){ 
     try{
+        loc = getLocation(); 
         std::cout << "\033[34m" << "cgi_pass :" << loc.cgi_pass << "\033[0m" << "\n";
-        // std::cout << "\033[34m" << "cgi_ext :" << loc.cgi_ext.begin()->second << "\033[0m" << "\n";
+        if (!loc.cgi_ext.empty())
+        {
+            std::cout << "\033[34m"
+                << "cgi_ext : " << loc.cgi_ext.begin()->first
+                << " => " << loc.cgi_ext.begin()->second
+                << "\033[0m" << std::endl;
+        }
+        else
+        {
+            std::cout << "\033[31m"
+                    << "cgi_ext is empty"
+                    << "\033[0m" << std::endl;
+        }
         std::cout << "\033[34m" << "path : " << loc.path << "\033[0m" << "\n";
         std::cout << "\033[34m" << "root : " << loc.root << "\033[0m" << "\n";
         std::cout << "\033[34m" << "upload path : " << loc.upload_path << "\033[0m" << "\n";

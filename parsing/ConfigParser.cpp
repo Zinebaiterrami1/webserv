@@ -124,6 +124,7 @@ void ConfigParser::parseLocationBlock(std::ifstream &file, ServerConfig &server,
         }
         else if (key == "cgi_pass")
         {
+            location.cgi_pass = value;
             location.cgi_ext[location.path] = value;
         }
         else
