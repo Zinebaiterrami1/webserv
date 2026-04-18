@@ -40,4 +40,7 @@ class HttpRequestParser
         //
         std::string getPathinfo();
         std::string getQuery();
+
+        //coocki
+        std::string getCookie() const;
 };
