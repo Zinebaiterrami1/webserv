@@ -12,6 +12,7 @@ struct HttpRequest
     std::string version; // HTTP/1.1
     std::map<std::string, std::string> headers;
     std::string body;
+    int status;
     bool parsed;
 };
 
@@ -32,6 +33,7 @@ class HttpRequestParser
         std::string getVersion() const;
         std::map<std::string, std::string> getHeader() const;
         std::string getBody() const;
+        int getStatus() const;
         // bool isParsed() const;
         std::string getValue(std::string key) const;
         //Debug
@@ -43,4 +45,5 @@ class HttpRequestParser
 
         //coocki
         std::string getCookie() const;
+        
 };

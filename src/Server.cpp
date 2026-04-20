@@ -203,8 +203,6 @@ void Server::handleClient(int fd)
     else
     {
         updateClientActivity(fd);
-
-
         //Process the receiving data
         // FIX: Append received data to existing buffer for this client
         std::string receivedData(buffer.begin(), buffer.begin() + byte_received);
@@ -253,6 +251,16 @@ void Server::handleClient(int fd)
                     connections[fd].request.print();
                 }
             }
+            // catch(int status_code)
+            // {
+            //     connections[fd].response = Response.buildErrorResponse(status_code);
+            //     connections[fd].bytes_sent = 0;
+            //     struct epoll_event ev;
+            //     ev.events = EPOLLOUT | EPOLLRDHUP;
+            //     ev.data.fd = fd; //Attach FD for identification
+            //     epoll_ctl(_epoll_fd, EPOLL_CTL_MOD, fd, &ev);
+            //     return ;
+            // }
             std::cout << "Complete HTTP request received!" << std::endl;
             std::cout << "Full request so far:\n" << connections[fd].buffer << std::endl;
 
@@ -281,6 +289,7 @@ void Server::handleClient(int fd)
             // send(fd, connections[fd].response.c_str(), connections[fd].response.length(), 0);
         }
     }
+
 }
 
 void Server::removeClient(int fd)

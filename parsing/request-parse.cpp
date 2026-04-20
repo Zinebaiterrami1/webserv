@@ -61,6 +61,11 @@ std::string HttpRequestParser::getValue(std::string key) const
     return value;
 }
 
+int HttpRequestParser::getStatus() const
+{
+    return req.status;
+}
+
 std::string HttpRequestParser::getBody() const
 {
     return req.body;
@@ -187,22 +192,23 @@ bool HttpRequestParser::parseRequest(std::string& raw)
         start = LineEnd + 2; //jump past \r\n to next line
     }
     std::string bytesBody;
-    std::string chunked;
-    std::string chunked_len;
-    std::string decodeBody;
-    int chunked_size;
+    // std::string chunked;
+    // std::string chunked_len;
+    // std::string decodeBody;
+    // int chunked_size;
     int contentLength;
     if(EndofHeader != std::string::npos) //endofheaderfound \r\n\r\n
     {
         size_t start_body = EndofHeader + 4;
         for(std::map<std::string, std::string>::iterator it = req.headers.begin(); it != req.headers.end(); it++)
         {
-            if(it->first == "Transfer-Encoding")
-            {
-                chunked = it->second;
-                break;
-            }
-            else if(it->first == "Content-Length" || it->first == "content-length" || it->first == "CONTENT-LENGTH")
+            // if(it->first == "Transfer-Encoding")
+            // {
+            //     chunked = it->second;
+            //     break;
+            // }
+            // else 
+            if(it->first == "Content-Length" || it->first == "content-length" || it->first == "CONTENT-LENGTH")
             {
                 bytesBody = it->second;
                 if(!isNumeric(bytesBody.c_str())) //check if content lenght is numeric and positive
@@ -216,6 +222,14 @@ bool HttpRequestParser::parseRequest(std::string& raw)
                     {
                         //full body received, we must store the body,
                         req.body = raw.substr(start_body, contentLength);
+                        // if(req.method == "POST" && req.body.empty() && contentLength > 0)
+                        // {
+                        //     throw 400;
+                        // }
+                        // if(req.method == "GET" && !req.body.empty())
+                        // {
+                        //     throw 400;
+                        // }
                         return (req.parsed = true);
                     }
                     else
@@ -225,49 +239,49 @@ bool HttpRequestParser::parseRequest(std::string& raw)
             }
             //now i have byte from content lenght
         }
-        if(chunked == "chunked")
-        {
-            size_t body_pos = start_body;
-            while(body_pos < raw.size())
-            {
-                //fin end of chunk size line \r\n7
-                size_t endofChunk = raw.find("\r\n", body_pos);
-                if(endofChunk == std::string::npos)
-                    return false; //Incomplete chunk size
-                //Extract chunk size in hex
-                chunked_len = raw.substr(body_pos, endofChunk - body_pos);
-                if(chunked_len.empty())
-                    return false; //Invalid chunk size
-                //convert hex to decimal
-                chunked_size = toHex(chunked_len);
-                if(chunked_size == 0)
-                {
-                    if(endofChunk + 4 > raw.size())
-                        return false; //incomplete final chunk terminator
-                    if(raw.substr(endofChunk + 2, 2) != "\r\n")
-                        return false; //invalid req
-                    body_pos = endofChunk + 2; //skip final \r\n
-                    break; //end of chunks
-                }
-                else if(chunked_size == -1)
-                    return false; //stoi failed
-                //Move pasr the chunk size line
-                body_pos = endofChunk + 2;
+        // if(chunked == "chunked")
+        // {
+        //     size_t body_pos = start_body;
+        //     while(body_pos < raw.size())
+        //     {
+        //         //fin end of chunk size line \r\n7
+        //         size_t endofChunk = raw.find("\r\n", body_pos);
+        //         if(endofChunk == std::string::npos)
+        //             return false; //Incomplete chunk size
+        //         //Extract chunk size in hex
+        //         chunked_len = raw.substr(body_pos, endofChunk - body_pos);
+        //         if(chunked_len.empty())
+        //             return false; //Invalid chunk size
+        //         //convert hex to decimal
+        //         chunked_size = toHex(chunked_len);
+        //         if(chunked_size == 0)
+        //         {
+        //             if(endofChunk + 4 > raw.size())
+        //                 return false; //incomplete final chunk terminator
+        //             if(raw.substr(endofChunk + 2, 2) != "\r\n")
+        //                 return false; //invalid req
+        //             body_pos = endofChunk + 2; //skip final \r\n
+        //             break; //end of chunks
+        //         }
+        //         else if(chunked_size == -1)
+        //             return false; //stoi failed
+        //         //Move pasr the chunk size line
+        //         body_pos = endofChunk + 2;
 
-                //check if we have enough data fir this chunk 
-                if(body_pos + chunked_size + 2 > raw.size())
-                    return false; //Incomplete chunk data
-                //Extract chunk data
-                decodeBody += raw.substr(body_pos, chunked_size);
-                //check two bytes after extracting chunked data
-                if(raw[body_pos + chunked_size] != '\r' || raw[body_pos + chunked_size + 1] != '\n')
-                    return false; //invalid req
-                //Move past chunk data and \r\n
-                body_pos += chunked_size + 2;
-            }
-        }
+        //         //check if we have enough data fir this chunk 
+        //         if(body_pos + chunked_size + 2 > raw.size())
+        //             return false; //Incomplete chunk data
+        //         //Extract chunk data
+        //         decodeBody += raw.substr(body_pos, chunked_size);
+        //         //check two bytes after extracting chunked data
+        //         if(raw[body_pos + chunked_size] != '\r' || raw[body_pos + chunked_size + 1] != '\n')
+        //             return false; //invalid req
+        //         //Move past chunk data and \r\n
+        //         body_pos += chunked_size + 2;
+        //     }
+        // }
     }
-    req.body = decodeBody;
+    // req.body = decodeBody;
     return (req.parsed = true);
 }
 
