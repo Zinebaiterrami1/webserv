@@ -200,27 +200,30 @@ void readFromScript(EXECsetUP &EXECsetup){
         close(EXECsetup.out_pipe[0]);
 }
 
-std::string scriptResponse(EXECsetUP &EXECsetup){
-    std::ostringstream response;
-    if(EXECsetup.scriptOut.find("Content-Type") == std::string::npos 
-        && EXECsetup.scriptOut.find("Content-type") == std::string::npos){
-        response << "HTTP/1.1 200 OK\r\n"
-                << "Content-Type: text/html\r\n"
-                << "Content-Length: "
-                // << "Connection: close\r\n"
-                << EXECsetup.scriptOut.length() 
-                << "\r\n\r\n";
-            // std::cout << "\033[34m" << EXECsetup.scriptOut << "\n" << "\033[0m";
-        return response.str() + EXECsetup.scriptOut + "\n";
-    }
-    response << "HTTP/1.1 200 OK\r\n"
-            << "Content-Length: "
-            << EXECsetup.scriptOut.length()
-            << "\r\n"
-            << EXECsetup.scriptOut + "\n";
-    return response.str();
-}
-/*std::string scriptResponse(EXECsetUP &exec)
+// std::string scriptResponse(EXECsetUP &EXECsetup){
+//     std::ostringstream response;
+//     if(EXECsetup.scriptOut.find("Content-Type") == std::string::npos 
+//         && EXECsetup.scriptOut.find("Content-type") == std::string::npos){
+//         response << "HTTP/1.1 200 OK\r\n"
+//                 << "Content-Type: text/html\r\n"
+//                 << "Content-Length: "
+//                 // << "Connection: close\r\n"
+//                 << EXECsetup.scriptOut.size() 
+//                 << "\r\n\r\n";
+//             // std::cout << "\033[34m" << EXECsetup.scriptOut << "\n" << "\033[0m";
+//         return response.str() + EXECsetup.scriptOut + "\n";
+//     }
+//     response << "HTTP/1.1 200 OK\r\n"
+//             << "Content-Length: "
+//             << EXECsetup.scriptOut.size()
+//             << "\r\n"
+//             << EXECsetup.scriptOut + "\n";
+//     return response.str();
+// }
+
+// -------------------------------------------------------------------
+
+std::string scriptResponse(EXECsetUP &exec)
 {
     std::string &out = exec.scriptOut;
 
@@ -285,7 +288,7 @@ std::string scriptResponse(EXECsetUP &EXECsetup){
     response << body;
 
     return response.str();
-}*/
+}
 void deleteEnv(CGIsetUP &CGIsetup){
     for(int i = 0; CGIsetup.env[i]; i++){
         delete[] (CGIsetup.env[i]);

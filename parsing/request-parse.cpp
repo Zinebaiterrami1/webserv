@@ -270,6 +270,7 @@ bool HttpRequestParser::parseRequest(std::string& raw)
     req.body = decodeBody;
     return (req.parsed = true);
 }
+
 std::string HttpRequestParser::getPathinfo()
 {
     std::string path = getPath();

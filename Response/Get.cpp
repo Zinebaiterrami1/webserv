@@ -40,8 +40,13 @@ std::string response::buildErrorResponse(int code)
         if (!path.empty() && path[0] == '.')
             fullPath = path;
         else
+        {
             fullPath = loc.root + "/" + path;
 
+            std::cout << "path location" << fullPath<<std::endl; 
+
+        }
+        
         body = readFile(fullPath);
     }
 
@@ -98,6 +103,8 @@ std::string response::handleDirectory(std::string path)
         path += "/";
 
     path += serverConfig->index.empty() ? "index.html" : serverConfig->index;
+            std::cout << "path location" << path <<std::endl; 
+
 
     return path;
 }
