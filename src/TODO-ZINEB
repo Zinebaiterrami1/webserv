@@ -179,3 +179,52 @@ bool Server::shouldCloseConnection(Connection& conn) {
 }
 
 
+    try
+    {
+        ConfigParser parser(argv[1]);
+        std::vector<ServerConfig> servers = parser.parse();
+
+        if (servers.empty())
+        {
+            std::cerr << "Error: no server blocks found in config" << std::endl;
+            return 1;
+        }
+
+        std::cout << "Nombre de serveurs chargés: "
+                  << servers.size() << std::endl;
+
+        std::vector<pid_t> children;
+        for (size_t i = 0; i < servers.size(); i++)
+        {
+            pid_t pid = fork();
+            if (pid < 0)
+            {
+                perror("fork");
+                for (size_t j = 0; j < children.size(); j++)
+                    kill(children[j], SIGTERM);
+                return 1;
+            }
+
+            if (pid == 0)
+            {
+                Server server;
+                server.setConfig(servers[i]);
+                server.initSockets();
+                server.runSockets();
+                return 0;
+            }
+
+            children.push_back(pid);
+        }
+
+        for (size_t i = 0; i < children.size(); i++)
+        {
+            int status;
+            waitpid(children[i], &status, 0);
+        }
+    }
+    catch (const std::exception &e)
+    {
+        std::cerr << "Error: " << e.what() << std::endl;
+        return 1;
+    }
