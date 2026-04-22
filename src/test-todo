@@ -88,3 +88,40 @@ void Server::closeTimedOutClients()
         removeClient(timedOutFds[i]);
     }
 }
+
+
+
+if (connections[fd].request.getStatus() >= 400)
+{
+    Response.setConfig(data);
+    connections[fd].response = Response.buildErrorResponse(connections[fd].request.getStatus());
+    connections[fd].bytes_sent = 0;
+    struct epoll_event ev;
+    ev.events = EPOLLOUT | EPOLLRDHUP;
+    ev.data.fd = fd;
+    epoll_ctl(_epoll_fd, EPOLL_CTL_MOD, fd, &ev);
+    return ;
+}
+
+
+
+std::string response::getStatusMessage(int code)
+{
+    switch (code)
+    {
+        case 400: return "Bad Request";
+        case 403: return "Forbidden";
+        case 404: return "Not Found";
+        case 405: return "Method Not Allowed";
+        case 408: return "Request Timeout";
+        case 411: return "Length Required";
+        case 413: return "Payload Too Large";
+        case 414: return "URI Too Long";
+        case 415: return "Unsupported Media Type";
+        case 431: return "Request Header Fields Too Large";
+        case 500: return "Internal Server Error";
+        case 504: return "Gateway Timeout";
+        case 505: return "HTTP Version Not Supported";
+        default:  return "Unknown Error";
+    }
+}
