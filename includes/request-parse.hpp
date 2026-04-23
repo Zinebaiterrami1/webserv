@@ -44,6 +44,6 @@ class HttpRequestParser
         std::string getQuery();
 
         //coocki
-        std::string getCookie() const;
+        // std::string getCookie() const;
         
 };

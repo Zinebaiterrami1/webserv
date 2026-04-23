@@ -83,7 +83,7 @@ HttpRequestParser::HttpRequestParser()
 	req.version = "";
 	req.body = "";
 	req.headers.clear();
-	req.status = 0;
+	req.status = 200;
 	req.parsed = false;
 }
 
