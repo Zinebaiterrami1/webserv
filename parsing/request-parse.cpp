@@ -211,7 +211,6 @@ bool HttpRequestParser::parseRequest(std::string& raw)
         start = LineEnd + 2; //jump past \r\n to next line
     }
     std::string bytesBody;
-    int contentLength;
     if(EndofHeader != std::string::npos) //endofheaderfound \r\n\r\n
     {
         size_t start_body = EndofHeader + 4;
@@ -226,11 +225,15 @@ bool HttpRequestParser::parseRequest(std::string& raw)
                     return (req.parsed = true); //here body is empty
                 else
                 {
-                    contentLength = atoi(bytesBody.c_str());
-                    if(raw.size() >= start_body + contentLength)
+                    req.contentLength = atoi(bytesBody.c_str());
+                    if(!headerIsInvalid())
+                    {
+                        return false;
+                    }
+                    if(raw.size() >= start_body + req.contentLength)
                     {
                         //full body received, we must store the body,
-                        req.body = raw.substr(start_body, contentLength);
+                        req.body = raw.substr(start_body, req.contentLength);
                         return (req.parsed = true);
                     }
                     else
@@ -347,4 +350,73 @@ int HttpRequestParser::httpVersionIsInvalid()
         return 0;
     }
     return 1;
+}
+
+bool strToint(std::string value)
+{
+    std::string str = value;
+    std::istringstream ss(str);
+
+    int num = 0;
+    return (ss >> num) && ss.eof();
+}
+
+int HttpRequestParser::headerIsInvalid()
+{
+    //check on header if body is not empty
+    std::map<std::string, std::string>const_iterator it = req.headers.find("Transfer-Encoding");
+    std::map<std::string, std::string>const_iterator ct = req.headers.find("Content-Type");
+    if(it != req.headers.end())
+    {
+        req.status = 501;
+        std::cout << "Not implemented" << std::endl;
+        return 0;
+    }
+    it = req.headers.find("Content-Length");
+    if(req.method == "GET" || req.method == "DELETE") //GET/DELETE should not have a body (in 42 subject rules)
+    {
+        if(!req.body.empty() || it != req.headers.end())
+        {
+            req.status = 400;
+            std::cout << "Bad request" << std::endl;
+            return 0;
+        }
+    }
+    else if(req.method == "POST")
+    {
+        if(it == headers.end())
+        {
+            req.status = 400;
+            std::cout << "content len missing" << std::endl;
+            return 0;
+        }
+        if(!strToint(getValue("Content-Length")) || req.contentLength < 0)
+        {
+            req.status = 400;
+            std::cout << "Content-Lenght malformeed" << std::endl;
+            return 0;
+        }
+        if(req.contentLength > info.client_max_body_size ||
+            !req.contentLength && !req.body.empty()) //Content-Length = 0 but body exists ❌
+        {
+            req.status = 413;
+            std::cout << "Body length bigger than expected" << std::endl;
+            return 0;
+        }
+        if(req.contentLength && ct == req.headers.end())
+        {
+            req.status = 400;
+            std::cout << "Content type missing" << std::endl;
+            return 0;
+        }
+        /*check on  -> 
+        no body → done
+        has body → go read body*/
+        // if(req.contentLength == 0)
+        // {
+        //     req.status = 200;
+        //     return 1; //no more data
+        // }
+        // if()
+    }
 }

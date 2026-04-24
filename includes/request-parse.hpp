@@ -4,6 +4,7 @@
 # include <string>
 # include <map>
 # include <cstdlib>
+# include "../parsing/ServerConfig.hpp"
 
 struct HttpRequest
 {
@@ -13,6 +14,7 @@ struct HttpRequest
     std::map<std::string, std::string> headers;
     std::string body;
     int status;
+    size_t contentLength;
     bool parsed;
 };
 
@@ -50,4 +52,7 @@ class HttpRequestParser
         int methodIsInvalid();
         int pathIsInvalid();
         int httpVersionIsInvalid();
+        int headerIsInvalid();
+
+        ServerConfig info;
 };
