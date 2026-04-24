@@ -178,8 +178,18 @@ bool HttpRequestParser::parseRequest(std::string& raw)
     {
         req.status = 405;
         std::cout << "405 Method Not Allowed!" << std::endl;
-        req.parsed = true;
+        return req.parsed = true;
     }
+    if(!pathIsInvalid())
+    {
+        //already handled in the fct
+        return req.parsed = true;
+    }
+    if(!httpVersionIsInvalid())
+    {
+        return req.parsed = true;
+    }
+    
     std::string headerSection = raw.substr(pos + 2, EndofHeader - (pos + 2));
     size_t start = 0;
     std::string key;
@@ -280,7 +290,61 @@ int HttpRequestParser::methodIsInvalid()
     return 1;
 }
 
+bool isPrintableString(const std::string& s)
+{
+    /*
+    Best practice
+        Always cast to unsigned char before std::isprint to avoid 
+        undefined behavior with negative char.
+    */
+    for(std::string::const_iterator it = s.begin(); it != s.end(); it++)
+    {
+        if(!std::isprint(static_cast<unsigned char>(*it)))
+            return false;
+    }
+    return true;
+}
+
 int HttpRequestParser::pathIsInvalid()
 {
-    if()
+    //404 if path not found
+    //414 path too long to handle
+    //400 if path contain a char not allowed
+    if(req.path.empty())
+    {
+        std::cout << "No path found!" << std::endl;
+        req.status = 404;
+        return 0;
+    }
+    if(req.path.size() > 2048)
+    {
+        std::cout << "Path too long to handle" << std::endl;
+        req.status = 414;
+        return 0;
+    }
+    if(!isPrintableString(req.path))
+    {
+        std::cout << "path contain a character not allowed" << std::endl;
+        std::cout << "Bad request" << std::endl;
+        req.status = 400;
+        return 0;
+    }
+    return 1;
+}
+
+int HttpRequestParser::httpVersionIsInvalid()
+{
+    if(req.version != "HTTP/1.0" || req.version != "HTTP/1.1")
+    {
+        req.status = 505;
+        std::cout << "505 HTTP Version Not Supported" << std::endl;
+        return 0;
+    }
+    if(req.version.empty())
+    {
+        req.status = 400;
+        std::cout << "Bad request" << std::endl;
+        return 0;
+    }
+    return 1;
 }

@@ -59,6 +59,26 @@ namespace
 		return method == "GET" || method == "POST" || method == "DELETE";
 	}
 
+	bool isValidHttpVersionSyntax(const std::string &version)
+	{
+		if (version.size() != 8)
+			return false;
+		if (version.substr(0, 5) != "HTTP/")
+			return false;
+		if (!std::isdigit(static_cast<unsigned char>(version[5])))
+			return false;
+		if (version[6] != '.')
+			return false;
+		if (!std::isdigit(static_cast<unsigned char>(version[7])))
+			return false;
+		return true;
+	}
+
+	bool isSupportedHttpVersion(const std::string &version)
+	{
+		return version == "HTTP/1.1" || version == "HTTP/1.0";
+	}
+
 	std::string canonicalHeaderKey(const std::string &key)
 	{
 		std::string lower = toLower(key);
@@ -233,7 +253,14 @@ bool HttpRequestParser::parseRequest(std::string& raw)
 		return true;
 	}
 
-	if (req.version != "HTTP/1.1")
+	if (!isValidHttpVersionSyntax(req.version))
+	{
+		req.status = 400;
+		req.parsed = true;
+		return true;
+	}
+
+	if (!isSupportedHttpVersion(req.version))
 	{
 		req.status = 505;
 		req.parsed = true;
