@@ -169,9 +169,16 @@ bool HttpRequestParser::parseRequest(std::string& raw)
         }
         if(space2 != std::string::npos)
         {
-        req.version = reqLine.substr(space2 + 1); //store path
+            req.version = reqLine.substr(space2 + 1); //store path
         }
         //finish of extraction req line
+    }
+    //handle error for request line
+    if(!methodIsInvalid())
+    {
+        req.status = 405;
+        std::cout << "405 Method Not Allowed!" << std::endl;
+        req.parsed = true;
     }
     std::string headerSection = raw.substr(pos + 2, EndofHeader - (pos + 2));
     size_t start = 0;
@@ -264,4 +271,16 @@ std::string HttpRequestParser::getQuery() //if method is get so here i will get 
         }
     }
     return Query;
+}
+
+int HttpRequestParser::methodIsInvalid()
+{
+    if(req.method != "GET" || req.method != "POST" || req.method != "DELETE")
+        return 0;
+    return 1;
+}
+
+int HttpRequestParser::pathIsInvalid()
+{
+    if()
 }

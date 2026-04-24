@@ -46,4 +46,8 @@ class HttpRequestParser
         //coocki
         // std::string getCookie() const;
         
+        //handle errors for request
+        int methodIsInvalid();
+        int pathIsInvalid();
+        int httpVersionIsInvalid();
 };

@@ -325,3 +325,40 @@ std::string HttpRequestParser::getQuery() //if method is get so here i will get 
     }
     return Query;
 }
+
+
+
+
+    bool parseRequest(std::string& raw) {
+        // 1. Find end of headers
+        if (EndofHeader == npos) return false;  // Incomplete
+        
+        // 2. Parse request line
+        if (method invalid) {
+            req.status = 405;
+            req.parsed = true;
+            return true;  // Complete, but error
+        }
+        
+        // 3. Parse headers
+        // ...
+        
+        // 4. Parse body
+        if (Content-Length missing for POST) {
+            req.status = 411;
+            req.parsed = true;
+            return true;  // Complete, but error
+        }
+        
+        // 5. Body too large
+        if (contentLength > max_size) {
+            req.status = 413;
+            req.parsed = true;
+            return true;  // Complete, but error
+        }
+        
+        // 6. Success!
+        req.status = 0;
+        req.parsed = true;
+        return true;
+    }
