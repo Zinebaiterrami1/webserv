@@ -185,7 +185,7 @@ bool HttpRequestParser::parseRequest(std::string& raw)
         //already handled in the fct
         return req.parsed = true;
     }
-    if(!httpVersionIsInvalid())
+    if(httpVersionIsInvalid())
     {
         return req.parsed = true;
     }
@@ -288,7 +288,7 @@ std::string HttpRequestParser::getQuery() //if method is get so here i will get 
 
 int HttpRequestParser::methodIsInvalid()
 {
-    if(req.method != "GET" || req.method != "POST" || req.method != "DELETE")
+    if(req.method != "GET" && req.method != "POST" && req.method != "DELETE")
         return 0;
     return 1;
 }
@@ -310,6 +310,7 @@ bool isPrintableString(const std::string& s)
 
 int HttpRequestParser::pathIsInvalid()
 {
+    std::cout << "ssssssssssssss" << std::endl;
     //404 if path not found
     //414 path too long to handle
     //400 if path contain a char not allowed
@@ -337,8 +338,11 @@ int HttpRequestParser::pathIsInvalid()
 
 int HttpRequestParser::httpVersionIsInvalid()
 {
-    if(req.version != "HTTP/1.0" || req.version != "HTTP/1.1")
+    std::cout << "sssccccccccccsssssssssss" << std::endl;
+    
+    if (req.version != "HTTP/1.0" && req.version != "HTTP/1.1")
     {
+        std::cout << "ver: " << req.version << std::endl;
         req.status = 505;
         std::cout << "505 HTTP Version Not Supported" << std::endl;
         return 0;
@@ -363,16 +367,18 @@ bool strToint(std::string value)
 
 int HttpRequestParser::headerIsInvalid()
 {
+      std::cout << "ssscccccvvvvvvvvvvvvccccccsssssssssss" << std::endl;
     //check on header if body is not empty
-    std::map<std::string, std::string>const_iterator it = req.headers.find("Transfer-Encoding");
-    std::map<std::string, std::string>const_iterator ct = req.headers.find("Content-Type");
+    std::map<std::string, std::string>::const_iterator it;
+    std::map<std::string, std::string>::const_iterator ct;
+    it = req.headers.find("Content-Length");
+    
     if(it != req.headers.end())
     {
         req.status = 501;
         std::cout << "Not implemented" << std::endl;
         return 0;
     }
-    it = req.headers.find("Content-Length");
     if(req.method == "GET" || req.method == "DELETE") //GET/DELETE should not have a body (in 42 subject rules)
     {
         if(!req.body.empty() || it != req.headers.end())
@@ -384,7 +390,7 @@ int HttpRequestParser::headerIsInvalid()
     }
     else if(req.method == "POST")
     {
-        if(it == headers.end())
+        if(it == req.headers.end())
         {
             req.status = 400;
             std::cout << "content len missing" << std::endl;
@@ -396,27 +402,37 @@ int HttpRequestParser::headerIsInvalid()
             std::cout << "Content-Lenght malformeed" << std::endl;
             return 0;
         }
-        if(req.contentLength > info.client_max_body_size ||
-            !req.contentLength && !req.body.empty()) //Content-Length = 0 but body exists ❌
+        if(static_cast<size_t>(req.contentLength) > info.client_max_body_size ||
+            (!req.contentLength && !req.body.empty())) //Content-Length = 0 but body exists ❌
         {
             req.status = 413;
             std::cout << "Body length bigger than expected" << std::endl;
             return 0;
         }
+        ct = req.headers.find("Content-Type");
         if(req.contentLength && ct == req.headers.end())
         {
             req.status = 400;
             std::cout << "Content type missing" << std::endl;
             return 0;
         }
-        /*check on  -> 
-        no body → done
-        has body → go read body*/
-        // if(req.contentLength == 0)
-        // {
-        //     req.status = 200;
-        //     return 1; //no more data
-        // }
         // if()
     }
+        /*check on  -> 
+    no body → done
+    has body → go read body*/
+    if (req.method == "POST")
+    {
+        if (req.contentLength == 0)
+        {
+            // no body → done
+            return 1;
+        }
+        else
+        {
+            // has body → wait until full body received
+            return 0;
+        }
+    }
+    return 1;
 }

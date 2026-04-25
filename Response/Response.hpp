@@ -37,7 +37,7 @@ public:
     
     LocationConfig getLocation()const;
     HttpRequestParser getRequest()const;
-    std::string makeResponse();
+    std::string makeResponse(int status);
     std::string buildErrorResponse(int code);
     std::string getStatusMessage(int code);
     std::string saveToFile(HttpRequestParser &request, LocationConfig loc) ;

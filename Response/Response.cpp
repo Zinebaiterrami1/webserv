@@ -55,16 +55,19 @@ HttpRequestParser response::getRequest()const {
 //     return error(501);
 // }
 
-std::string response::makeResponse() {
-    std::string method = request.getMethod();
+std::string response::makeResponse(int status) {
 
-    if (method == "GET")
-        return handleGet();
-    else if (method == "DELETE")
-        return handleDelete();
-    if (method == "POST")
-        return handlePOST();
-    
-    return buildErrorResponse(405);
+    if(status == 200)
+    {
+        std::string method = request.getMethod();
+
+        if (method == "GET")
+            return handleGet();
+        else if (method == "DELETE")
+            return handleDelete();
+        if (method == "POST")
+            return handlePOST();
+    }
+    return buildErrorResponse(status);
 }
 
