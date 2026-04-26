@@ -100,6 +100,8 @@ HttpRequestParser& HttpRequestParser::operator=(const HttpRequestParser& src)
         this->req.path = src.req.path;
         this->req.version = src.req.version;
         this->req.parsed = src.req.parsed;
+        this->req.status = src.req.status;
+        this->req.contentLength = src.req.contentLength;
         this->req.headers = src.req.headers;
     }
     return *this;
@@ -145,6 +147,15 @@ int toHex(std::string& len)
 
 bool HttpRequestParser::parseRequest(std::string& raw)
 {
+    req.method.clear();
+    req.path.clear();
+    req.version.clear();
+    req.body.clear();
+    req.headers.clear();
+    req.parsed = false;
+    req.status = 0;
+    req.contentLength = 0;
+
     //begin of req parse
     size_t EndofHeader = raw.find("\r\n\r\n");
     if(EndofHeader == std::string::npos)
@@ -185,7 +196,7 @@ bool HttpRequestParser::parseRequest(std::string& raw)
         //already handled in the fct
         return req.parsed = true;
     }
-    if(httpVersionIsInvalid())
+    if(!httpVersionIsInvalid())
     {
         return req.parsed = true;
     }
@@ -210,40 +221,25 @@ bool HttpRequestParser::parseRequest(std::string& raw)
             break;
         start = LineEnd + 2; //jump past \r\n to next line
     }
-    std::string bytesBody;
+    if(!headerIsInvalid())
+        return req.parsed = true;
+
     if(EndofHeader != std::string::npos) //endofheaderfound \r\n\r\n
     {
         size_t start_body = EndofHeader + 4;
-        for(std::map<std::string, std::string>::iterator it = req.headers.begin(); it != req.headers.end(); it++)
+        if(req.contentLength == 0)
         {
-            if(it->first == "Content-Length" || it->first == "content-length" || it->first == "CONTENT-LENGTH")
-            {
-                bytesBody = it->second;
-                if(!isNumeric(bytesBody.c_str())) //check if content lenght is numeric and positive
-                    return false;
-                if(bytesBody.empty())
-                    return (req.parsed = true); //here body is empty
-                else
-                {
-                    req.contentLength = atoi(bytesBody.c_str());
-                    if(!headerIsInvalid())
-                    {
-                        return false;
-                    }
-                    if(raw.size() >= start_body + req.contentLength)
-                    {
-                        //full body received, we must store the body,
-                        req.body = raw.substr(start_body, req.contentLength);
-                        return (req.parsed = true);
-                    }
-                    else
-                        return false; //incomplete, wait for more data
-                }
-                break;
-            }
-            //now i have byte from content lenght
+            req.status = 200;
+            return (req.parsed = true);
         }
+        if(raw.size() < start_body + static_cast<size_t>(req.contentLength))
+            return false; //incomplete, wait for more data
+
+        req.body = raw.substr(start_body, req.contentLength);
+        req.status = 200;
+        return (req.parsed = true);
     }
+    req.status = 200;
     return (req.parsed = true);
 }
 
@@ -310,7 +306,6 @@ bool isPrintableString(const std::string& s)
 
 int HttpRequestParser::pathIsInvalid()
 {
-    std::cout << "ssssssssssssss" << std::endl;
     //404 if path not found
     //414 path too long to handle
     //400 if path contain a char not allowed
@@ -338,19 +333,16 @@ int HttpRequestParser::pathIsInvalid()
 
 int HttpRequestParser::httpVersionIsInvalid()
 {
-    std::cout << "sssccccccccccsssssssssss" << std::endl;
-    
-    if (req.version != "HTTP/1.0" && req.version != "HTTP/1.1")
-    {
-        std::cout << "ver: " << req.version << std::endl;
-        req.status = 505;
-        std::cout << "505 HTTP Version Not Supported" << std::endl;
-        return 0;
-    }
     if(req.version.empty())
     {
         req.status = 400;
         std::cout << "Bad request" << std::endl;
+        return 0;
+    }
+    if (req.version != "HTTP/1.0" && req.version != "HTTP/1.1")
+    {
+        req.status = 505;
+        std::cout << "505 HTTP Version Not Supported" << std::endl;
         return 0;
     }
     return 1;
@@ -367,72 +359,61 @@ bool strToint(std::string value)
 
 int HttpRequestParser::headerIsInvalid()
 {
-      std::cout << "ssscccccvvvvvvvvvvvvccccccsssssssssss" << std::endl;
-    //check on header if body is not empty
-    std::map<std::string, std::string>::const_iterator it;
-    std::map<std::string, std::string>::const_iterator ct;
-    it = req.headers.find("Content-Length");
-    
-    if(it != req.headers.end())
+
+    std::string transferEncoding = getValue("Transfer-Encoding");
+    if(transferEncoding.empty())
+        transferEncoding = getValue("Transfer-Encoding");
+
+    if(!transferEncoding.empty())
     {
         req.status = 501;
         std::cout << "Not implemented" << std::endl;
         return 0;
     }
-    if(req.method == "GET" || req.method == "DELETE") //GET/DELETE should not have a body (in 42 subject rules)
+
+    std::string contentLength = getValue("Content-Length");
+    if(contentLength.empty())
+        contentLength = getValue("Content-Length");
+
+    if(contentLength.empty())
     {
-        if(!req.body.empty() || it != req.headers.end())
+        req.contentLength = 0;
+        if(req.method == "POST")
         {
-            req.status = 400;
-            std::cout << "Bad request" << std::endl;
+            req.status = 411;
+            std::cout << "Length Required" << std::endl;
             return 0;
         }
+        return 1;
     }
-    else if(req.method == "POST")
+
+    if(!strToint(contentLength))
     {
-        if(it == req.headers.end())
-        {
-            req.status = 400;
-            std::cout << "content len missing" << std::endl;
-            return 0;
-        }
-        if(!strToint(getValue("Content-Length")) || req.contentLength < 0)
-        {
-            req.status = 400;
-            std::cout << "Content-Lenght malformeed" << std::endl;
-            return 0;
-        }
-        if(static_cast<size_t>(req.contentLength) > info.client_max_body_size ||
-            (!req.contentLength && !req.body.empty())) //Content-Length = 0 but body exists ❌
-        {
-            req.status = 413;
-            std::cout << "Body length bigger than expected" << std::endl;
-            return 0;
-        }
-        ct = req.headers.find("Content-Type");
-        if(req.contentLength && ct == req.headers.end())
-        {
-            req.status = 400;
-            std::cout << "Content type missing" << std::endl;
-            return 0;
-        }
-        // if()
+        req.status = 400;
+        std::cout << "Content-Length malformed" << std::endl;
+        return 0;
     }
-        /*check on  -> 
-    no body → done
-    has body → go read body*/
-    if (req.method == "POST")
+
+    req.contentLength = atoi(contentLength.c_str());
+    if(req.contentLength < 0)
     {
-        if (req.contentLength == 0)
-        {
-            // no body → done
-            return 1;
-        }
-        else
-        {
-            // has body → wait until full body received
-            return 0;
-        }
+        req.status = 400;
+        return 0;
     }
+
+    if((req.method == "GET" || req.method == "DELETE") && req.contentLength > 0)
+    {
+        req.status = 400;
+        std::cout << "Body not allowed for this method" << std::endl;
+        return 0;
+    }
+
+    if(info.client_max_body_size > 0 && static_cast<size_t>(req.contentLength) > info.client_max_body_size)
+    {
+        req.status = 413;
+        std::cout << "Body length bigger than expected" << std::endl;
+        return 0;
+    }
+
     return 1;
 }

@@ -9,6 +9,9 @@ SRC = main.cpp parsing/ConfigParser.cpp parsing/request-parse.cpp \
 
 OBJ = $(SRC:.cpp=.o)
 
+TEST_NAME = tests/parser_tests
+TEST_SRC = tests/parser_tests.cpp parsing/request-parse.cpp
+
 all: $(NAME)
 
 $(NAME): $(OBJ)
@@ -25,3 +28,11 @@ fclean: clean
 re: clean all
 
 .PHONY: all clean re
+
+test: $(TEST_NAME)
+
+$(TEST_NAME): $(TEST_SRC)
+	mkdir -p tests
+	$(CXX) $(CXXFLAGS) -Iincludes -o $(TEST_NAME) $(TEST_SRC)
+
+.PHONY: test

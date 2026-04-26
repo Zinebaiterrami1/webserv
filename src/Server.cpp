@@ -382,6 +382,8 @@ void Server::updateClientActivity(int fd)
 
 void Server::closeTimedOutClients()
 {
+    response Response;
+
     std::time_t now = std::time(NULL);
     std::vector<int> timeOutFds;
 
@@ -393,6 +395,20 @@ void Server::closeTimedOutClients()
     for(size_t i = 0; i < timeOutFds.size(); i++)
     {
         std::cout << "Client timeout fd: " << timeOutFds[i] << std::endl;
+        /*
+            // Create a 408 Request Timeout response
+            std::string timeoutResponse = "HTTP/1.1 408 Request Timeout\r\n";
+            timeoutResponse += "Content-Type: text/plain\r\n";
+            timeoutResponse += "Content-Length: 16\r\n";
+            timeoutResponse += "Connection: close\r\n";
+            timeoutResponse += "\r\n";
+            timeoutResponse += "Request Timeout\r\n";
+            
+            // Send it to the client
+            send(timeOutFds[i], timeoutResponse.c_str(), timeoutResponse.length(), 0);
+
+        */
+        Response.buildErrorResponse(408);
         removeClient(timeOutFds[i]);
     }
 }
