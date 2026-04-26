@@ -107,7 +107,14 @@ void ConfigParser::parseServerBlock(std::ifstream &file)
         {
             if (!listenSet)
                 throw std::runtime_error("listen missing");
-
+            for(size_t i = 0; i < _servers.size(); i++)
+            {
+                if(_servers[i].port == server.port &&
+                   _servers[i].host == server.host)
+                {
+                    throw std::runtime_error("Duplicate server block (same host, port)");
+                }
+            }
             _servers.push_back(server);
             return;
         }
@@ -175,8 +182,12 @@ void ConfigParser::parseServerBlock(std::ifstream &file)
             int code = std::atoi(value.substr(0, sp).c_str());
             std::string path = trim(value.substr(sp + 1));
 
-            /* OK: overwrite allowed */
             server.error_pages[code] = path;
+        }
+        else if(key == "host")
+        {
+            // std::cout << "---------------------->\n";
+            server.host = value;
         }
         else
             throw std::runtime_error("Unknown directive: " + key);
@@ -255,6 +266,7 @@ void ConfigParser::parseLocationBlock(std::ifstream &file, ServerConfig &server,
             location.cgi_pass = value;
             location.cgi_ext[location.path] = value;
         }
+
         else
             throw std::runtime_error("Unknown directive: " + key);
     }
