@@ -119,7 +119,6 @@ void ConfigParser::parseServerBlock(std::ifstream &file)
             return;
         }
 
-        /* LOCATION */
         if (line.find("location") == 0 && line.find('{') != std::string::npos)
         {
             parseLocationBlock(file, server, line);
@@ -136,7 +135,6 @@ void ConfigParser::parseServerBlock(std::ifstream &file)
         std::string key = line.substr(0, pos);
         std::string value = trim(line.substr(pos + 1));
 
-        /* SERVER RULES */
         if (key == "listen")
         {
             if (listenSet)

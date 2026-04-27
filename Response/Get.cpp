@@ -88,8 +88,9 @@ std::string response::buildErrorResponse(int code)
 bool response::isValidPath(const std::string& path)
 {
     struct stat st;
-    return (stat(path.c_str(), &st) != -1);
+    return (stat(path.c_str(), &st) == 0 && S_ISREG(st.st_mode));
 }
+
 
 bool response::isDirectory(const std::string& path)
 {
@@ -103,8 +104,10 @@ std::string response::handleDirectory(std::string path)
     if (path[path.size() - 1] != '/')
         path += "/";
 
-    path += serverConfig->index.empty() ? "index.html" : serverConfig->index;
-            std::cout << "path location" << path <<std::endl; 
+   if (!serverConfig->index.empty())
+        path += serverConfig->index;
+    else
+        path += "index.html";
 
 
     return path;
@@ -112,14 +115,31 @@ std::string response::handleDirectory(std::string path)
 
 std::string response::readFile(const std::string& path)
 {
-    std::ifstream file(path.c_str(), std::ios::binary);
-    if (!file.is_open())
+    std::ifstream file(path.c_str(), std::ios::in | std::ios::binary);
+
+    std::cout << "READ FILE TRY: [" << path << "]" << std::endl;
+
+    if (!file)
+    {
+        std::cout << "ERROR: cannot open file\n";
         return "";
+    }
 
-    std::stringstream buffer;
-    buffer << file.rdbuf();
+    file.seekg(0, std::ios::end);
+    std::streamsize size = file.tellg();
+    file.seekg(0, std::ios::beg);
 
-    return buffer.str();
+    std::string buffer(size, '\0');
+
+    if (!file.read(&buffer[0], size))
+    {
+        std::cout << "ERROR: read failed\n";
+        return "";
+    }
+
+    std::cout << "READ OK SIZE = " << buffer.size() << std::endl;
+
+    return buffer;
 }
 
 std::string response::getContentType(const std::string& path)
@@ -152,17 +172,7 @@ std::string response::buildResponse(const std::string& body, const std::string& 
            "Content-Length: " + ss.str() + "\r\n"
            "\r\n" + body;
 }
-std::string response::buildFullPath()
-{
-    std::string path = request.getPath();
 
-    if (path.empty())
-        return "";
-
-    std::string fullPath = loc.root + path;
-
-    return fullPath;
-}
 
 std::string response::handleGet()
 {
@@ -173,14 +183,31 @@ std::string response::handleGet()
         if (request.getMethod() != "GET")
             throw 405;
 
-        std::string ext = getExtension(request.getPath());
+        std::string reqPath = request.getPath();
 
-        // CGI GET
+        std::string ext = getExtension(reqPath);
         if (loc.path == ext && !loc.cgi_pass.empty())
             return executeCGI();
 
-        // Static file
-        std::string fullPath = buildFullPath();
+        if (reqPath.find(loc.path) == 0)
+            reqPath.erase(0, loc.path.length());
+
+        if (reqPath.empty())
+            reqPath = "/";
+        
+        std::string root = loc.root;
+
+        if (!root.empty() && root[root.size() - 1] != '/')
+        root += "/";
+
+
+        // if(!reqPath.empty())
+
+        if (!reqPath.empty() && reqPath[0] == '/')
+            reqPath.erase(0, 1);
+
+        std::string fullPath = root + reqPath;
+        std::cout << "FULL PATH = [" << fullPath << "]" << std::endl;
 
         if (!isValidPath(fullPath))
             throw 404;
@@ -193,8 +220,9 @@ std::string response::handleGet()
 
         std::string body = readFile(fullPath);
 
-        if (body.empty())
-            throw 500;
+    std::cout << "READ FILE: " << fullPath << std::endl;
+    std::cout << "BODY SIZE: " << body.size() << std::endl;
+
 
         std::string contentType = getContentType(fullPath);
 
