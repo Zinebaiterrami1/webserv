@@ -48,6 +48,8 @@ public:
     bool isValidPath(const std::string& path);
     bool isDirectory(const std::string& path);
     std::string handleDirectory(std::string path);
+    bool isReadable(const std::string& path);
+
     std::string readFile(const std::string& path);
     std::string getContentType(const std::string& path);
     std::string buildResponse(const std::string& body, const std::string& contentType);

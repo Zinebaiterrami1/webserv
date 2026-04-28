@@ -75,19 +75,16 @@ bool response::isValidPath(const std::string& path)
 bool response::isDirectory(const std::string& path)
 {
     struct stat st;
+
     if (stat(path.c_str(), &st) != 0)
-    {
-        std::cout << "========1\n";
         return false;
-    }
-    if(S_ISDIR(st.st_mode))
-    {
-        std::cout << "========2\n";
 
-        return true;
+    return S_ISDIR(st.st_mode);
+}
 
-    }
-    return false;
+bool response::isReadable(const std::string& path)
+{
+    return (access(path.c_str(), R_OK) == 0);
 }
 
 std::string response::handleDirectory(std::string path)
@@ -189,44 +186,46 @@ std::string response::handleGet()
             throw 405;
 
         std::string reqPath = request.getPath();
-        std::cout << "-----------------> reqPath" << reqPath << std::endl;
+        if (reqPath.find(loc.path) == 0 && loc.path != "/")
+            reqPath.erase(0, loc.path.length());
 
-        
-        // if (reqPath.find(loc.path) == 0 && reqPath != loc.path)
-        //     reqPath.erase(0, loc.path.length());
-
-        std::string root = loc.root;
-        std::cout << "-----------------> root " << root << std::endl;
+        if (!reqPath.empty() && reqPath[0] == '/')
+            reqPath.erase(0, 1);
+      
+         std::string root = loc.root;
 
         if (!root.empty() && root[root.size() - 1] != '/')
             root += "/";
-        std::cout << "-----------------> root " << root << std::endl;
-
-        // if (!reqPath.empty() && reqPath[0] == '/')
-        //     reqPath.erase(0, 1);
-        std::cout << "-----------------> reqPath" << reqPath << std::endl;
 
         std::string fullPath = root + reqPath;
-        std::cout << "-----------------> full path" << fullPath << std::endl;
+
+        std::cout << "-----------------> reqPath " << reqPath << std::endl;
+        std::cout << "-----------------> root " << root << std::endl;
+        std::cout << "-----------------> fullPath " << fullPath << std::endl;
+
+        if (!isValidPath(fullPath))
+            throw 404;
 
         if (isDirectory(fullPath))
         {
             std::string indexPath = handleDirectory(fullPath);
-         std::cout << "-----------------> indexPath" << indexPath << std::endl;
 
             if (isValidPath(indexPath))
+            {
                 fullPath = indexPath;
+            }
             else
             {
+                // autoinde ON
                 if (loc.autoindex)
                     return generateAutoIndex(fullPath);
-                else
-                    throw 403;
+
+                throw 403;
             }
         }
-
-        if (!isValidPath(fullPath))
-            throw 404;
+    
+        if (!isReadable(fullPath))
+            throw 403;
 
         std::string ext = getExtension(reqPath);
 
