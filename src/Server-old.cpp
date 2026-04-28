@@ -413,7 +413,7 @@ void Server::handleWrite(int fd) {
             removeClient(fd);
         else
         {
-             // Back to reading
+            // Back to reading
             struct epoll_event ev;
             ev.events = EPOLLIN;
             ev.data.fd = fd;
@@ -425,6 +425,12 @@ void Server::handleWrite(int fd) {
             conn.bytes_sent = 0;
             conn.request_parsed = false;
         }
+        // // ✅ Done sending everything
+        // else if (conn.bytes_sent == conn.response.size())
+        // {
+        //     // switch back to READ or close
+        //     removeClient(fd); // or keep-alive later
+        // }
     }
 }
 

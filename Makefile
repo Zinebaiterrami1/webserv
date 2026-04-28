@@ -2,7 +2,7 @@ NAME = webserv
 
 CXX = g++
 
-CXXFLAGS = -Wall -Wextra -Werror -std=c++98 -Iparsing
+CXXFLAGS = -Wall -Wextra -Werror -std=c++98  -fsanitize=address -g -Iparsing
 
 SRC = main.cpp parsing/ConfigParser.cpp parsing/request-parse.cpp \
 	src/Client.cpp src/Server.cpp Response/Get.cpp  Response/Delete.cpp  Response/Post.cpp Response/Response.cpp
