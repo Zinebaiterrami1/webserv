@@ -94,10 +94,15 @@ bool response::isValidPath(const std::string& path)
 bool response::isDirectory(const std::string& path)
 {
     struct stat st;
-    stat(path.c_str(), &st);
+
+    if (stat(path.c_str(), &st) != 0)
+        return false;
+
     return S_ISDIR(st.st_mode);
 }
 
+
+    
 std::string response::handleDirectory(std::string path)
 {
     if (path[path.size() - 1] != '/')
@@ -163,6 +168,10 @@ std::string response::buildFullPath()
 
     return fullPath;
 }
+bool response::isReadable(const std::string& path)
+{
+    return (access(path.c_str(), R_OK) == 0);
+}
 
 std::string response::handleGet()
 {
@@ -186,15 +195,25 @@ std::string response::handleGet()
             throw 404;
 
         if (isDirectory(fullPath))
-            fullPath = handleDirectory(fullPath);
+            {
+                fullPath = handleDirectory(fullPath);
+
+                if (!isValidPath(fullPath))
+                    throw 403;
+            }
+
+        if (!isReadable(fullPath))
+             throw 403;
+
+        
 
         if (!isValidPath(fullPath))
             throw 403;
 
         std::string body = readFile(fullPath);
 
-        if (body.empty())
-            throw 500;
+        // if (body.empty())
+            // throw 500;
 
         std::string contentType = getContentType(fullPath);
 
