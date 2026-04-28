@@ -13,6 +13,7 @@ std::string response::getStatusMessage(int code)
         case 404: return "Not Found";
         case 405: return "Method Not Allowed";
         case 408: return "Request Timeout";
+        case 411: return "Length Required";
         case 413: return "Payload Too Large";
         case 415: return "Unsupported Media Type";
         case 500: return "Internal Server Error";
@@ -40,8 +41,13 @@ std::string response::buildErrorResponse(int code)
         if (!path.empty() && path[0] == '.')
             fullPath = path;
         else
+        {
             fullPath = loc.root + "/" + path;
 
+            std::cout << "path location" << fullPath<<std::endl; 
+
+        }
+        
         body = readFile(fullPath);
     }
 
@@ -88,16 +94,23 @@ bool response::isValidPath(const std::string& path)
 bool response::isDirectory(const std::string& path)
 {
     struct stat st;
-    stat(path.c_str(), &st);
+
+    if (stat(path.c_str(), &st) != 0)
+        return false;
+
     return S_ISDIR(st.st_mode);
 }
 
+
+    
 std::string response::handleDirectory(std::string path)
 {
     if (path[path.size() - 1] != '/')
         path += "/";
 
     path += serverConfig->index.empty() ? "index.html" : serverConfig->index;
+            std::cout << "path location" << path <<std::endl; 
+
 
     return path;
 }
@@ -155,6 +168,10 @@ std::string response::buildFullPath()
 
     return fullPath;
 }
+bool response::isReadable(const std::string& path)
+{
+    return (access(path.c_str(), R_OK) == 0);
+}
 
 std::string response::handleGet()
 {
@@ -178,15 +195,25 @@ std::string response::handleGet()
             throw 404;
 
         if (isDirectory(fullPath))
-            fullPath = handleDirectory(fullPath);
+            {
+                fullPath = handleDirectory(fullPath);
+
+                if (!isValidPath(fullPath))
+                    throw 403;
+            }
+
+        if (!isReadable(fullPath))
+             throw 403;
+
+        
 
         if (!isValidPath(fullPath))
             throw 403;
 
         std::string body = readFile(fullPath);
 
-        if (body.empty())
-            throw 500;
+        // if (body.empty())
+            // throw 500;
 
         std::string contentType = getContentType(fullPath);
 

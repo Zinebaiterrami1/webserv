@@ -37,7 +37,7 @@ public:
     
     LocationConfig getLocation()const;
     HttpRequestParser getRequest()const;
-    std::string makeResponse();
+    std::string makeResponse(int status);
     std::string buildErrorResponse(int code);
     std::string getStatusMessage(int code);
     std::string saveToFile(HttpRequestParser &request, LocationConfig loc) ;
@@ -46,6 +46,8 @@ public:
     bool isValidPath(const std::string& path);
     bool isDirectory(const std::string& path);
     std::string handleDirectory(std::string path);
+    bool isReadable(const std::string& path);
+
     std::string readFile(const std::string& path);
     std::string getContentType(const std::string& path);
     std::string buildResponse(const std::string& body, const std::string& contentType);

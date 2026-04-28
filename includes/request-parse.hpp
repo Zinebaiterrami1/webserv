@@ -4,6 +4,8 @@
 # include <string>
 # include <map>
 # include <cstdlib>
+# include <sstream>
+# include "../parsing/ServerConfig.hpp"
 
 struct HttpRequest
 {
@@ -12,6 +14,8 @@ struct HttpRequest
     std::string version; // HTTP/1.1
     std::map<std::string, std::string> headers;
     std::string body;
+    int status;
+    int contentLength;
     bool parsed;
 };
 
@@ -32,7 +36,8 @@ class HttpRequestParser
         std::string getVersion() const;
         std::map<std::string, std::string> getHeader() const;
         std::string getBody() const;
-        // bool isParsed() const; << std
+        int getStatus() const;
+        // bool isParsed() const;
         std::string getValue(std::string key) const;
         //Debug
         void print();
@@ -40,4 +45,15 @@ class HttpRequestParser
         //
         std::string getPathinfo();
         std::string getQuery();
+
+        //coocki
+        // std::string getCookie() const;
+        
+        //handle errors for request
+        int methodIsInvalid();
+        int pathIsInvalid();
+        int httpVersionIsInvalid();
+        int headerIsInvalid();
+
+        ServerConfig info;
 };

@@ -203,8 +203,6 @@ void Server::handleClient(int fd)
     else
     {
         updateClientActivity(fd);
-
-
         //Process the receiving data
         // FIX: Append received data to existing buffer for this client
         std::string receivedData(buffer.begin(), buffer.begin() + byte_received);
@@ -214,35 +212,6 @@ void Server::handleClient(int fd)
 
         //check if we have a complete HTTP request
         size_t pos = connections[fd].buffer.find("\r\n\r\n");
-        // if(pos != std::string::npos)
-        // {
-        //     bool parsed_ok = connections[fd].request.parseRequest(connections[fd].buffer);
-        //     if(!parsed_ok)
-        //     {
-        //         std::cout << "Headers received but request body is incomplete, waiting for more data..." << std::endl;
-        //         return ;
-        //     }
-        //     connections[fd].request_parsed = true;
-        //     connections[fd].request.print();
-        //     std::cout << "Complete HTTP request received!" << std::endl;
-        //     std::cout << "Full request so far:\n" << connections[fd].buffer << std::endl;
-
-        //     // TODO: Parse the request and generate response
-        //     // After parsing, you might want to keep the buffer for pipelined requests
-        //     // or clear it if connection will close
-        //     //simple response
-        //     std::string response = 
-        //         "HTTP/1.1 200 OK\r\n"
-        //         "Content-Type: text/html\r\n"
-        //         "Content-Length: 46\r\n"
-        //         "Connection: close\r\n"
-        //         "\r\n"
-        //         "<html><body><h1>Hello World!</h1></body></html>";
-        //     //send response
-        //     send(fd, response.c_str(), response.length(), 0);
-        //     //// For now, close connection after response
-        //     removeClient(fd);
-        // }
         if(pos != std::string::npos)
         {
             if(!connections[fd].request_parsed)
@@ -253,6 +222,16 @@ void Server::handleClient(int fd)
                     connections[fd].request.print();
                 }
             }
+            // catch(int status_code)
+            // {
+            //     connections[fd].response = Response.buildErrorResponse(status_code);
+            //     connections[fd].bytes_sent = 0;
+            //     struct epoll_event ev;
+            //     ev.events = EPOLLOUT | EPOLLRDHUP;
+            //     ev.data.fd = fd; //Attach FD for identification
+            //     epoll_ctl(_epoll_fd, EPOLL_CTL_MOD, fd, &ev);
+            //     return ;
+            // }
             std::cout << "Complete HTTP request received!" << std::endl;
             std::cout << "Full request so far:\n" << connections[fd].buffer << std::endl;
 
@@ -268,8 +247,7 @@ void Server::handleClient(int fd)
             Response.setConfig(data);
             
             // //generate response based on parsed data
-            // std::string response = Response.makeResponse();
-            connections[fd].response = Response.makeResponse();
+            connections[fd].response = Response.makeResponse(connections[fd].request.getStatus());
             std::cout << "\033[33m" << connections[fd].response << "\n" << "\033[0m";
             
             connections[fd].bytes_sent = 0;
@@ -281,6 +259,7 @@ void Server::handleClient(int fd)
             // send(fd, connections[fd].response.c_str(), connections[fd].response.length(), 0);
         }
     }
+
 }
 
 void Server::removeClient(int fd)
@@ -404,6 +383,8 @@ void Server::updateClientActivity(int fd)
 
 void Server::closeTimedOutClients()
 {
+    response Response;
+
     std::time_t now = std::time(NULL);
     std::vector<int> timeOutFds;
 
@@ -416,6 +397,20 @@ void Server::closeTimedOutClients()
     for(size_t i = 0; i < timeOutFds.size(); i++)
     {
         std::cout << "Client timeout fd: " << timeOutFds[i] << std::endl;
+        /*
+            // Create a 408 Request Timeout response
+            std::string timeoutResponse = "HTTP/1.1 408 Request Timeout\r\n";
+            timeoutResponse += "Content-Type: text/plain\r\n";
+            timeoutResponse += "Content-Length: 16\r\n";
+            timeoutResponse += "Connection: close\r\n";
+            timeoutResponse += "\r\n";
+            timeoutResponse += "Request Timeout\r\n";
+            
+            // Send it to the client
+            send(timeOutFds[i], timeoutResponse.c_str(), timeoutResponse.length(), 0);
+
+        */
+        Response.buildErrorResponse(408);
         removeClient(timeOutFds[i]);
     }
 }

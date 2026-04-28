@@ -8,6 +8,7 @@ HttpRequestParser::HttpRequestParser()
     req.body = "";
     req.headers.clear();
     req.parsed = false;
+    req.status = 0;
 }
 
 HttpRequestParser::~HttpRequestParser() {}
@@ -61,6 +62,11 @@ std::string HttpRequestParser::getValue(std::string key) const
     return value;
 }
 
+int HttpRequestParser::getStatus() const
+{
+    return req.status;
+}
+
 std::string HttpRequestParser::getBody() const
 {
     return req.body;
@@ -82,6 +88,7 @@ void HttpRequestParser::print()
     {
         std::cout << " " << it->first << " : " << it->second << std::endl;
     }
+    std::cout << "Status: " << req.status << std::endl;
 }
 
 HttpRequestParser& HttpRequestParser::operator=(const HttpRequestParser& src)
@@ -93,6 +100,8 @@ HttpRequestParser& HttpRequestParser::operator=(const HttpRequestParser& src)
         this->req.path = src.req.path;
         this->req.version = src.req.version;
         this->req.parsed = src.req.parsed;
+        this->req.status = src.req.status;
+        this->req.contentLength = src.req.contentLength;
         this->req.headers = src.req.headers;
     }
     return *this;
@@ -138,6 +147,15 @@ int toHex(std::string& len)
 
 bool HttpRequestParser::parseRequest(std::string& raw)
 {
+    req.method.clear();
+    req.path.clear();
+    req.version.clear();
+    req.body.clear();
+    req.headers.clear();
+    req.parsed = false;
+    req.status = 0;
+    req.contentLength = 0;
+
     //begin of req parse
     size_t EndofHeader = raw.find("\r\n\r\n");
     if(EndofHeader == std::string::npos)
@@ -162,10 +180,27 @@ bool HttpRequestParser::parseRequest(std::string& raw)
         }
         if(space2 != std::string::npos)
         {
-        req.version = reqLine.substr(space2 + 1); //store path
+            req.version = reqLine.substr(space2 + 1); //store path
         }
         //finish of extraction req line
     }
+    //handle error for request line
+    if(!methodIsInvalid())
+    {
+        req.status = 405;
+        std::cout << "405 Method Not Allowed!" << std::endl;
+        return req.parsed = true;
+    }
+    if(!pathIsInvalid())
+    {
+        //already handled in the fct
+        return req.parsed = true;
+    }
+    if(!httpVersionIsInvalid())
+    {
+        return req.parsed = true;
+    }
+    
     std::string headerSection = raw.substr(pos + 2, EndofHeader - (pos + 2));
     size_t start = 0;
     std::string key;
@@ -186,90 +221,28 @@ bool HttpRequestParser::parseRequest(std::string& raw)
             break;
         start = LineEnd + 2; //jump past \r\n to next line
     }
-    std::string bytesBody;
-    std::string chunked;
-    std::string chunked_len;
-    std::string decodeBody;
-    int chunked_size;
-    int contentLength;
+    if(!headerIsInvalid())
+        return req.parsed = true;
+
     if(EndofHeader != std::string::npos) //endofheaderfound \r\n\r\n
     {
         size_t start_body = EndofHeader + 4;
-        for(std::map<std::string, std::string>::iterator it = req.headers.begin(); it != req.headers.end(); it++)
+        if(req.contentLength == 0)
         {
-            if(it->first == "Transfer-Encoding")
-            {
-                chunked = it->second;
-                break;
-            }
-            else if(it->first == "Content-Length" || it->first == "content-length" || it->first == "CONTENT-LENGTH")
-            {
-                bytesBody = it->second;
-                if(!isNumeric(bytesBody.c_str())) //check if content lenght is numeric and positive
-                    return false;
-                if(bytesBody.empty())
-                    return (req.parsed = true); //here body is empty
-                else
-                {
-                    contentLength = atoi(bytesBody.c_str());
-                    if(raw.size() >= start_body + contentLength)
-                    {
-                        //full body received, we must store the body,
-                        req.body = raw.substr(start_body, contentLength);
-                        return (req.parsed = true);
-                    }
-                    else
-                        return false; //incomplete, wait for more data
-                }
-                break;
-            }
-            //now i have byte from content lenght
+            req.status = 200;
+            return (req.parsed = true);
         }
-        if(chunked == "chunked")
-        {
-            size_t body_pos = start_body;
-            while(body_pos < raw.size())
-            {
-                //fin end of chunk size line \r\n7
-                size_t endofChunk = raw.find("\r\n", body_pos);
-                if(endofChunk == std::string::npos)
-                    return false; //Incomplete chunk size
-                //Extract chunk size in hex
-                chunked_len = raw.substr(body_pos, endofChunk - body_pos);
-                if(chunked_len.empty())
-                    return false; //Invalid chunk size
-                //convert hex to decimal
-                chunked_size = toHex(chunked_len);
-                if(chunked_size == 0)
-                {
-                    if(endofChunk + 4 > raw.size())
-                        return false; //incomplete final chunk terminator
-                    if(raw.substr(endofChunk + 2, 2) != "\r\n")
-                        return false; //invalid req
-                    body_pos = endofChunk + 2; //skip final \r\n
-                    break; //end of chunks
-                }
-                else if(chunked_size == -1)
-                    return false; //stoi failed
-                //Move pasr the chunk size line
-                body_pos = endofChunk + 2;
+        if(raw.size() < start_body + static_cast<size_t>(req.contentLength))
+            return false; //incomplete, wait for more data
 
-                //check if we have enough data fir this chunk 
-                if(body_pos + chunked_size + 2 > raw.size())
-                    return false; //Incomplete chunk data
-                //Extract chunk data
-                decodeBody += raw.substr(body_pos, chunked_size);
-                //check two bytes after extracting chunked data
-                if(raw[body_pos + chunked_size] != '\r' || raw[body_pos + chunked_size + 1] != '\n')
-                    return false; //invalid req
-                //Move past chunk data and \r\n
-                body_pos += chunked_size + 2;
-            }
-        }
+        req.body = raw.substr(start_body, req.contentLength);
+        req.status = 200;
+        return (req.parsed = true);
     }
-    req.body = decodeBody;
+    req.status = 200;
     return (req.parsed = true);
 }
+
 std::string HttpRequestParser::getPathinfo()
 {
     std::string path = getPath();
@@ -307,4 +280,140 @@ std::string HttpRequestParser::getQuery() //if method is get so here i will get 
         }
     }
     return Query;
+}
+
+int HttpRequestParser::methodIsInvalid()
+{
+    if(req.method != "GET" && req.method != "POST" && req.method != "DELETE")
+        return 0;
+    return 1;
+}
+
+bool isPrintableString(const std::string& s)
+{
+    /*
+    Best practice
+        Always cast to unsigned char before std::isprint to avoid 
+        undefined behavior with negative char.
+    */
+    for(std::string::const_iterator it = s.begin(); it != s.end(); it++)
+    {
+        if(!std::isprint(static_cast<unsigned char>(*it)))
+            return false;
+    }
+    return true;
+}
+
+int HttpRequestParser::pathIsInvalid()
+{
+    //404 if path not found
+    //414 path too long to handle
+    //400 if path contain a char not allowed
+    if(req.path.empty())
+    {
+        std::cout << "No path found!" << std::endl;
+        req.status = 404;
+        return 0;
+    }
+    if(req.path.size() > 2048)
+    {
+        std::cout << "Path too long to handle" << std::endl;
+        req.status = 414;
+        return 0;
+    }
+    if(!isPrintableString(req.path))
+    {
+        std::cout << "path contain a character not allowed" << std::endl;
+        std::cout << "Bad request" << std::endl;
+        req.status = 400;
+        return 0;
+    }
+    return 1;
+}
+
+int HttpRequestParser::httpVersionIsInvalid()
+{
+    if(req.version.empty())
+    {
+        req.status = 400;
+        std::cout << "Bad request" << std::endl;
+        return 0;
+    }
+    if (req.version != "HTTP/1.0" && req.version != "HTTP/1.1")
+    {
+        req.status = 505;
+        std::cout << "505 HTTP Version Not Supported" << std::endl;
+        return 0;
+    }
+    return 1;
+}
+
+bool strToint(std::string value)
+{
+    std::string str = value;
+    std::istringstream ss(str);
+
+    int num = 0;
+    return (ss >> num) && ss.eof();
+}
+
+int HttpRequestParser::headerIsInvalid()
+{
+
+    std::string transferEncoding = getValue("Transfer-Encoding");
+    if(transferEncoding.empty())
+        transferEncoding = getValue("Transfer-Encoding");
+
+    if(!transferEncoding.empty())
+    {
+        req.status = 501;
+        std::cout << "Not implemented" << std::endl;
+        return 0;
+    }
+
+    std::string contentLength = getValue("Content-Length");
+    if(contentLength.empty())
+        contentLength = getValue("Content-Length");
+
+    if(contentLength.empty())
+    {
+        req.contentLength = 0;
+        if(req.method == "POST")
+        {
+            req.status = 411;
+            std::cout << "Length Required" << std::endl;
+            return 0;
+        }
+        return 1;
+    }
+
+    if(!strToint(contentLength))
+    {
+        req.status = 400;
+        std::cout << "Content-Length malformed" << std::endl;
+        return 0;
+    }
+
+    req.contentLength = atoi(contentLength.c_str());
+    if(req.contentLength < 0)
+    {
+        req.status = 400;
+        return 0;
+    }
+
+    if((req.method == "GET" || req.method == "DELETE") && req.contentLength > 0)
+    {
+        req.status = 400;
+        std::cout << "Body not allowed for this method" << std::endl;
+        return 0;
+    }
+
+    if(info.client_max_body_size > 0 && static_cast<size_t>(req.contentLength) > info.client_max_body_size)
+    {
+        req.status = 413;
+        std::cout << "Body length bigger than expected" << std::endl;
+        return 0;
+    }
+
+    return 1;
 }

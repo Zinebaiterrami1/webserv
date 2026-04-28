@@ -16,6 +16,7 @@ public:
     size_t client_max_body_size;
     std::map<int, std::string> error_pages;
     std::vector<LocationConfig> locations;
+    std::string host;
 
 
 };
