@@ -105,17 +105,16 @@ std::string response::readFile(const std::string& path)
     if (!file)
         return "";
 
-    file.seekg(0, std::ios::end);
-    std::streamsize size = file.tellg();
-    file.seekg(0, std::ios::beg);
+    char buffer[1024];
+    std::string body;
 
-    std::string buffer(size, '\0');
+    while (file.read(buffer, sizeof(buffer)))
+        body.append(buffer, file.gcount());
 
-    if (!file.read(&buffer[0], size))
-        return "";
 
-    return buffer;
+    return body;
 }
+
 
 std::string response::getContentType(const std::string& path)
 {
@@ -216,7 +215,6 @@ std::string response::handleGet()
             }
             else
             {
-                // autoinde ON
                 if (loc.autoindex)
                     return generateAutoIndex(fullPath);
 
