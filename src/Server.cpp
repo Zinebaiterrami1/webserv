@@ -247,6 +247,7 @@ void Server::handleClient(int fd)
             }
             Response.setConfig(data);
             
+            std::cout << "getter path " << connections[fd].request.getPath() << std::endl;
             // //generate response based on parsed data
             connections[fd].response = Response.makeResponse(connections[fd].request.getStatus());
             std::cout << "\033[33m" << connections[fd].response << "\n" << "\033[0m";
