@@ -184,8 +184,8 @@ void Server::acceptClient(int server_fd)
 void Server::handleClient(int fd)
 {
     std::vector<char> buffer(4096); // Allocate a buffer of 1024 bytes
-    ssize_t byte_received = recv(fd, buffer.data(), buffer.size(), 0);
     response Response;
+    ssize_t byte_received = recv(fd, buffer.data(), buffer.size(), 0); // check recv
 
     if(byte_received == -1)
     {
@@ -289,6 +289,7 @@ void Server::removeClient(int fd)
         return;
     if(connections.find(fd) == connections.end())
         return;
+Client 5 Removed
      // Remove from epoll (if using epoll)
     epoll_ctl(_epoll_fd, EPOLL_CTL_DEL, fd, NULL);
     //close socket fd
@@ -411,6 +412,7 @@ void Server::closeTimedOutClients()
         if((now - it->second.last_activity) > CLIENT_TIMEOUT_SECONDS)
             timeOutFds.push_back(it->first); //fd
     }
+
     for(size_t i = 0; i < timeOutFds.size(); i++)
     {
         std::cout << "Client timeout fd: " << timeOutFds[i] << std::endl;

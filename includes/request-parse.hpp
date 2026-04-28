@@ -32,7 +32,7 @@ class HttpRequestParser
         std::string getVersion() const;
         std::map<std::string, std::string> getHeader() const;
         std::string getBody() const;
-        // bool isParsed() const;
+        // bool isParsed() const; << std
         std::string getValue(std::string key) const;
         //Debug
         void print();
