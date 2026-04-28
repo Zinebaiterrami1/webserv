@@ -8,18 +8,21 @@
 //     return true;
 // }
 
-std::string extractfile(std::string requestPath){
-    if(requestPath.find("/uploads/") != std::string::npos)
-        return requestPath.substr(8);
-    return requestPath;
+std::string generatefile(){
+    std::string chars = "abcdefghijklmnopABCDEFJHIGKLMNOP123456790";
+    std::string filename;
+    for(int i = 0; i < 5; i++){
+        filename += chars[rand() % chars.size()];
+    }
+    return filename.c_str();
 }
 
 std::string response::saveToFile(HttpRequestParser &request, LocationConfig loc){
     std::string path;
     if(!loc.upload_path.empty())
-        path = loc.upload_path + extractfile(request.getPath());
+        path = loc.upload_path + "/" + generatefile();
     else 
-        path = loc.root + request.getPath();
+        path = loc.root + "/" + generatefile();
     std::cout <<  "\033[31m" << "path : " << path << "\033[0m" << std::endl;
     std::ofstream file(path.c_str(), std::ios::binary);
     if(!file.is_open())
@@ -192,25 +195,27 @@ void writeToScript(HttpRequestParser request, EXECsetUP &EXECsetup){
 }
 
 void readFromScript(EXECsetUP &EXECsetup){
-        char buffer[1000];
+        char buffer[4000];
         int bytes;
-        while((bytes = read(EXECsetup.out_pipe[0], buffer, sizeof(buffer))) > 0){
-            EXECsetup.scriptOut.append(buffer, bytes);
-        }
+        bytes = read(EXECsetup.out_pipe[0], buffer, sizeof(buffer));
+        if(bytes < 0)
+            throw 500;
+        EXECsetup.scriptOut.append(buffer, bytes);
         close(EXECsetup.out_pipe[0]);
 }
 
 // std::string scriptResponse(EXECsetUP &EXECsetup){
 //     std::ostringstream response;
+//     // std::string body = ;
 //     if(EXECsetup.scriptOut.find("Content-Type") == std::string::npos 
 //         && EXECsetup.scriptOut.find("Content-type") == std::string::npos){
 //         response << "HTTP/1.1 200 OK\r\n"
 //                 << "Content-Type: text/html\r\n"
 //                 << "Content-Length: "
-//                 // << "Connection: close\r\n"
+//                 << "Connection: close\r\n"
 //                 << EXECsetup.scriptOut.size() 
 //                 << "\r\n\r\n";
-//             // std::cout << "\033[34m" << EXECsetup.scriptOut << "\n" << "\033[0m";
+//             std::cout << "\033[34m" << EXECsetup.scriptOut << "\n" << "\033[0m";
 //         return response.str() + EXECsetup.scriptOut + "\n";
 //     }
 //     response << "HTTP/1.1 200 OK\r\n"
@@ -323,33 +328,35 @@ std::string response::executeCGI(){
 std::string response::handlePOST(){ 
     try{
         loc = getLocation(); 
-        std::cout << "\033[34m" << "cgi_pass :" << loc.cgi_pass << "\033[0m" << "\n";
-        if (!loc.cgi_ext.empty())
-        {
-            std::cout << "\033[34m"
-                << "cgi_ext : " << loc.cgi_ext.begin()->first
-                << " => " << loc.cgi_ext.begin()->second
-                << "\033[0m" << std::endl;
-        }
-        else
-        {
-            std::cout << "\033[31m"
-                    << "cgi_ext is empty"
-                    << "\033[0m" << std::endl;
-        }
-        std::cout << "\033[34m" << "path : " << loc.path << "\033[0m" << "\n";
-        std::cout << "\033[34m" << "root : " << loc.root << "\033[0m" << "\n";
-        std::cout << "\033[34m" << "upload path : " << loc.upload_path << "\033[0m" << "\n";
-        std::cout << "\033[34m" << "autoindex : " << loc.autoindex << "\033[0m" << "\n";
-        std::cout << "\033[34m" << "\033[0m" << "\n";
+        // std::cout << "\033[34m" << "cgi_pass :" << loc.cgi_pass << "\033[0m" << "\n";
+        // if (!loc.cgi_ext.empty())
+        // {
+        //     std::cout << "\033[34m"
+        //         << "cgi_ext : " << loc.cgi_ext.begin()->first
+        //         << " => " << loc.cgi_ext.begin()->second
+        //         << "\033[0m" << std::endl;
+        // }
+        // else
+        // {
+        //     std::cout << "\033[31m"
+        //             << "cgi_ext is empty"
+        //             << "\033[0m" << std::endl;
+        // }
+        // std::cout << "\033[34m" << "path : " << loc.path << "\033[0m" << "\n";
+        // std::cout << "\033[34m" << "root : " << loc.root << "\033[0m" << "\n";
+        // std::cout << "\033[34m" << "upload path : " << loc.upload_path << "\033[0m" << "\n";
+        // std::cout << "\033[34m" << "autoindex : " << loc.autoindex << "\033[0m" << "\n";
+        // std::cout << "\033[34m" << "\033[0m" << "\n";
 
-        std::cout << "\033[31m" << "REQUEST :" << "\033[0m" << "\n";
-        request.print();
+        // std::cout << "\033[31m" << "REQUEST :" << "\033[0m" << "\n";
+        // request.print();
 
         errorhandling();
         std::string ext = getExtension(request.getPath());
         if(loc.cgi_ext.find(ext) != loc.cgi_ext.end())
             return executeCGI();
+        else if(!request.getPath().empty())
+            throw 400;
         return saveToFile(request, getLocation());
     }
     catch(int code){
