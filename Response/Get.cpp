@@ -76,8 +76,18 @@ bool response::isDirectory(const std::string& path)
 {
     struct stat st;
     if (stat(path.c_str(), &st) != 0)
+    {
+        std::cout << "========1\n";
         return false;
-    return S_ISDIR(st.st_mode);
+    }
+    if(S_ISDIR(st.st_mode))
+    {
+        std::cout << "========2\n";
+
+        return true;
+
+    }
+    return false;
 }
 
 std::string response::handleDirectory(std::string path)
@@ -179,17 +189,22 @@ std::string response::handleGet()
             throw 405;
 
         std::string reqPath = request.getPath();
+        std::cout << "-----------------> reqPath" << reqPath << std::endl;
 
-        if (reqPath.find(loc.path) == 0 && reqPath != loc.path)
-            reqPath.erase(0, loc.path.length());
+        
+        // if (reqPath.find(loc.path) == 0 && reqPath != loc.path)
+        //     reqPath.erase(0, loc.path.length());
 
         std::string root = loc.root;
+        std::cout << "-----------------> root " << root << std::endl;
 
         if (!root.empty() && root[root.size() - 1] != '/')
             root += "/";
+        std::cout << "-----------------> root " << root << std::endl;
 
-        if (!reqPath.empty() && reqPath[0] == '/')
-            reqPath.erase(0, 1);
+        // if (!reqPath.empty() && reqPath[0] == '/')
+        //     reqPath.erase(0, 1);
+        std::cout << "-----------------> reqPath" << reqPath << std::endl;
 
         std::string fullPath = root + reqPath;
         std::cout << "-----------------> full path" << fullPath << std::endl;
@@ -197,6 +212,7 @@ std::string response::handleGet()
         if (isDirectory(fullPath))
         {
             std::string indexPath = handleDirectory(fullPath);
+         std::cout << "-----------------> indexPath" << indexPath << std::endl;
 
             if (isValidPath(indexPath))
                 fullPath = indexPath;
