@@ -176,11 +176,15 @@ bool HttpRequestParser::parseRequest(std::string& raw)
         size_t space2 = reqLine.find(' ', space1 + 1);
         if(space2 != std::string::npos)
         {
-            req.path = reqLine.substr(space1 + 1, space2 - space1 - 1); //store path
+            req.path = reqLine.substr(space1 + 1, space2 - space1 - 1);//store path
+            size_t endPath = req.path.find('?');
+            if(endPath != std::string::npos)
+                req.path = req.path.substr(0, endPath);
+            std::cout << "Path1: " << req.path << std::endl;
         }
         if(space2 != std::string::npos)
         {
-            req.version = reqLine.substr(space2 + 1); //store path
+            req.version = reqLine.substr(space2 + 1); //store ver
         }
         //finish of extraction req line
     }
@@ -399,6 +403,19 @@ int HttpRequestParser::headerIsInvalid()
     {
         req.status = 400;
         return 0;
+    }
+
+    std::map<std::string, std::string>::const_iterator ct;
+    ct = req.headers.find("Content-Type");
+
+    if(req.method == "POST")
+    {
+        if(!contentLength.empty() && ct == req.headers.end())
+        {
+            req.status = 400;
+            return 0;
+        }
+        return 1;
     }
 
     if((req.method == "GET" || req.method == "DELETE") && req.contentLength > 0)

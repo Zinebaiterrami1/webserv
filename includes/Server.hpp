@@ -29,6 +29,7 @@ struct Connection
     size_t bytes_sent;       // track how much of response has been sent
     bool request_parsed;
     std::time_t last_activity;
+    bool force_close;
     Connection();
     Connection(int fd);
     /*

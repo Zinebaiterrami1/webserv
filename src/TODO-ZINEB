@@ -99,50 +99,6 @@ When byte_received == 0, remove client from epoll, close fd, and erase from map
 The key concept: stateful connections - each client maintains its own buffer across multiple read events until a complete request is received.
 
 
-HANDLE Transfer-Encoding + Content-Length (important)
-Policy (recommended strict mode):
-1) If Transfer-Encoding exists and includes "chunked", body must be parsed as chunked.
-2) If Transfer-Encoding and Content-Length are both present in same request -> reject request (400 Bad Request).
-   (This prevents request smuggling ambiguity.)
-3) If only Content-Length exists -> read exactly Content-Length bytes.
-4) If neither exists -> empty body.
-
-Implementation steps inside parseRequest():
-1) Read headers case-insensitively:
-   - hasTE, teValue
-   - hasCL, clValue
-2) If hasTE && hasCL:
-   - return false from parser and set parser error reason = BAD_REQUEST (or a bool flag)
-3) Else if hasTE:
-   - verify teValue contains "chunked" (not only equality check)
-   - decode chunked body
-4) Else if hasCL:
-   - validate numeric and >= 0
-   - if incomplete bytes, return false (wait more)
-5) On success set req.parsed = true
-
-Server-side response mapping:
-- parseRequest() false because incomplete data -> keep connection open, wait for more recv()
-- parseRequest() false because malformed/conflicting headers -> send 400 and close/remove client
-
-Quick pseudo-code:
-
-bool hasTE = headerExists("transfer-encoding");
-bool hasCL = headerExists("content-length");
-
-if (hasTE && hasCL)
-    return setBadRequest("TE and CL together are forbidden");
-
-if (hasTE)
-    return parseChunkedBody(raw, start_body);
-
-if (hasCL)
-    return parseContentLengthBody(raw, start_body, clValue);
-
-req.body = "";
-req.parsed = true;
-return true;
-
 -------------------------------------------------------------------------
 Yes, if you want this to be correct with nonblocking sockets, 
 you should switch to EPOLLOUT when there is pending response data to write.
@@ -179,52 +135,97 @@ bool Server::shouldCloseConnection(Connection& conn) {
 }
 
 
-    try
-    {
-        ConfigParser parser(argv[1]);
-        std::vector<ServerConfig> servers = parser.parse();
 
-        if (servers.empty())
-        {
-            std::cerr << "Error: no server blocks found in config" << std::endl;
-            return 1;
-        }
+In closeTimedOutClients():
 
-        std::cout << "Nombre de serveurs chargés: "
-                  << servers.size() << std::endl;
+For each timed out client:
+  - Check if socket is still valid (you can't really know without trying)
+  - Build 408 response
+  - Store in connection.response
+  - Set connection.force_close = true
+  - Change to EPOLLOUT (don't remove yet)
+  - Let handleWrite() try to send it
 
-        std::vector<pid_t> children;
-        for (size_t i = 0; i < servers.size(); i++)
-        {
-            pid_t pid = fork();
-            if (pid < 0)
-            {
-                perror("fork");
-                for (size_t j = 0; j < children.size(); j++)
-                    kill(children[j], SIGTERM);
-                return 1;
+
+In handleWrite():
+
+After sending:
+  - if (force_close) then removeClient()
+  - else check shouldCloseConnection()
+
+In removeClient():
+
+Only remove when:
+  - Response fully sent (for timeout case)
+  - Or socket is broken
+  - Or connection should close normally
+
+
+Why terminal tests close immediately:
+    Terminal commands like curl or telnet typically:
+
+    Send request
+
+    Receive response
+
+    Immediately close connection (no keep-alive)
+
+    This is correct behavior. Your server should respect that and close the connection.
+
+Debug suggestion:
+    // In closeTimedOutClients
+    std::cout << "Timeout detected for fd " << fd << ", sending 408" << std::endl;
+
+    // In handleWrite
+    std::cout << "Sending to fd " << fd << ", force_close = " << conn.force_close << std::endl;
+
+    // In removeClient
+    std::cout << "Removing fd " << fd << " (reason: " << (force_close ? "timeout" : "normal") << ")" << std::endl;
+
+
+
+
+
+
+void Server::removeClient(int fd)
+{
+    if(fd < 0)
+        return;
+    if(connections.find(fd) == connections.end())
+        return;
+     // Remove from epoll (if using epoll)
+    epoll_ctl(_epoll_fd, EPOLL_CTL_DEL, fd, NULL);
+    //close socket fd
+    close(fd);
+    //Remove from map
+                // Skip if connection was already queued for close or removed
+                std::map<int, Connection>::iterator it = connections.find(fd);
+                if (it == connections.end())
+                    continue;
+                Connection &conn = it->second;
+                if (conn.force_close || !conn.response.empty())
+                    continue; // already handled
+
+                // Queue 408 response once
+                conn.response = Response.buildErrorResponse(408);
+                conn.bytes_sent = 0;
+                conn.force_close = true;
+                conn.last_activity = now; // prevent immediate re-detection
+
+                // Switch to write mode so EPOLLOUT can flush the response
+                struct epoll_event ev;
+                ev.events = EPOLLOUT | EPOLLRDHUP;
+                ev.data.fd = fd;
+                epoll_ctl(_epoll_fd, EPOLL_CTL_MOD, fd, &ev);
+
+                std::cout << "Timeout queued for fd: " << fd << std::endl;
+    for (size_t i = 0; i < locations.size(); i++) {
+        if (path.find(locations[i].path) == 0) { // Path starts with location path
+            if (locations[i].path.length() > bestMatchLen) {
+                bestMatchLen = locations[i].path.length();
+                bestMatch = &locations[i];
             }
-
-            if (pid == 0)
-            {
-                Server server;
-                server.setConfig(servers[i]);
-                server.initSockets();
-                server.runSockets();
-                return 0;
-            }
-
-            children.push_back(pid);
-        }
-
-        for (size_t i = 0; i < children.size(); i++)
-        {
-            int status;
-            waitpid(children[i], &status, 0);
         }
     }
-    catch (const std::exception &e)
-    {
-        std::cerr << "Error: " << e.what() << std::endl;
-        return 1;
-    }
+    return bestMatch;
+}
