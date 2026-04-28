@@ -20,7 +20,7 @@ $(NAME): $(OBJ)
 %.o: %.cpp
 	$(CXX) $(CXXFLAGS) -c $< -o $@
 
-clean:
+clean:Automatic merge failed; fix conflicts and then commit the result.
 	rm -f $(OBJ) $(NAME)
 
 fclean: clean
