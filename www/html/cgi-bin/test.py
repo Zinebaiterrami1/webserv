@@ -1,10 +1,3 @@
-#!/usr/bin/env python3
-
-import sys
-
-body = sys.stdin.read()
-
-print("Content-Type: text/html")
-print()
-print("<h1>Body reçu :</h1>")
-print("<pre>" + body + "</pre>")
+#!/usr/bin/python3
+print("Content-Type: text/html\n")
+print("<h1>Hello cgi  python</h1>")
