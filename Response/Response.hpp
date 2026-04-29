@@ -56,3 +56,4 @@ public:
 
 std::string error(int code);
 std::string getExtension(const std::string path);
+std::string generatefile();

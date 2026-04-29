@@ -9,6 +9,9 @@ HttpRequestParser::HttpRequestParser()
     req.headers.clear();
     req.parsed = false;
     req.status = 0;
+    req.body_bytes_received = 0;
+    req.expected_body_size = 0;
+    req.headers_parsed = false;
 }
 
 HttpRequestParser::~HttpRequestParser() {}
@@ -226,22 +229,47 @@ bool HttpRequestParser::parseRequest(std::string& raw)
         start = LineEnd + 2; //jump past \r\n to next line
     }
     if(!headerIsInvalid())
+    {
+        req.headers_parsed = true;
         return req.parsed = true;
+    }
 
     if(EndofHeader != std::string::npos) //endofheaderfound \r\n\r\n
     {
-        size_t start_body = EndofHeader + 4;
+        req.start_body = EndofHeader + 4;
+        req.received = raw.size() - req.start_body;
+
         if(req.contentLength == 0)
         {
+            req.body_complete = true;
             req.status = 200;
             return (req.parsed = true);
         }
-        if(raw.size() < start_body + static_cast<size_t>(req.contentLength))
-            return false; //incomplete, wait for more data
-
-        req.body = raw.substr(start_body, req.contentLength);
-        req.status = 200;
-        return (req.parsed = true);
+        // req.bytes_len += req.contentLength;
+        // After storing start_body and contentLength
+        // if (raw.size() >= req.start_body + req.contentLength) {
+        //     // Body is complete!
+        //     req.body_complete = true;
+        //     req.status = 200;
+        //     return (req.parsed = true);
+        // } else {
+        //     // Body not complete yet, wait for more data
+        //     req.body_complete = false;
+        //     return false;  // Need more data
+        // }
+        if(req.received >= req.contentLength)
+        {
+            // ✅ full body received
+            req.body_complete = true;
+            req.status = 200;
+            return (req.parsed = true);
+        }
+        else
+        {
+            // ❗ partial body
+            req.body_complete = false;
+            return false;
+        }
     }
     req.status = 200;
     return (req.parsed = true);
@@ -434,3 +462,54 @@ int HttpRequestParser::headerIsInvalid()
 
     return 1;
 }
+
+// std::string generatefile(){
+//     std::string chaars = "abcdefghijklmnopABCDEFJHIGKLMNOP123456790";
+//     std::string filename;
+//     for(int i = 0; i < 5; i++){
+//         filename += chars[rand() % chars.size()];
+//     }
+//     return filename.c_str();
+// }
+
+// int HttpRequestParser::handleBody(std::string body)
+// {
+//     if(body.empty())
+//     {
+//         body = generatefile();
+//         req.file = open(body.c_str(), O_CREAT | O_WRONLY, 0644);
+//         if(req.file == -1)
+//         {
+//             req.status = 500;
+//             body.clear();
+//             return 0;
+//         }
+//     }
+
+//     req.bytes_read += body.size();
+//     if(req.bytes_read > req.contentLength)
+//     {
+//         req.status = 413;
+//         close(req.file);
+//         std::remove(body.c_str());
+//         body.clear();
+//         req.bytes_read = 0;
+//         return 0;
+//     }
+
+//     if (write(req.file, body.c_str(), body.size()) == -1)
+// 	{
+// 		req.status = 500;
+// 		close(req.file);
+// 		std::remove(body.c_str());
+// 		body.clear();
+//         req.bytes_read = 0;
+// 		return 0;
+// 	}
+//     else if(req.bytes_read == req.contentLength)
+//     {
+//         req.status = 200;
+//         close(req.file);
+//     }
+//     return 1;
+// }

@@ -8,8 +8,8 @@ Server::Server() : data()
     
 }
 
-Connection::Connection() : fd(-1), buffer(""), response(""), bytes_sent(0), request_parsed(false), last_activity(std::time(NULL)), force_close(false) {}
-Connection::Connection(int fd) : fd(fd), buffer(""), response(""), bytes_sent(0), request_parsed(false), last_activity(std::time(NULL)), force_close(false) {}
+Connection::Connection() : fd(-1), buffer(""), response(""), bytes_sent(0), request_parsed(false), last_activity(std::time(NULL)), force_close(false), parsed_header(false), expected_body_size(0), client_fd(-1) {}
+Connection::Connection(int fd) : fd(fd), buffer(""), response(""), bytes_sent(0), request_parsed(false), last_activity(std::time(NULL)), force_close(false), parsed_header(false), expected_body_size(0), client_fd(-1) {}
 
 void Server::initSockets()
 {
@@ -202,6 +202,7 @@ void Server::handleClient(int fd)
     }
     else
     {
+        std::string& buf = connections[fd].buffer;
         updateClientActivity(fd);
         //Process the receiving data
         // FIX: Append received data to existing buffer for this client
@@ -211,58 +212,78 @@ void Server::handleClient(int fd)
         std::cout << "Current buffer size: " << connections[fd].buffer.size() << std::endl;
 
         //check if we have a complete HTTP request
-        size_t pos = connections[fd].buffer.find("\r\n\r\n");
-        if(pos != std::string::npos)
+        if(!connections[fd].headers_parsed)
         {
-            if(!connections[fd].request_parsed)
+            size_t pos = connections[fd].buffer.find("\r\n\r\n");
+            if(pos != std::string::npos)
             {
                 if(connections[fd].request.parseRequest(connections[fd].buffer))
                 {
-                    connections[fd].request_parsed = true;
-                    std::cout << "body received from req: " << connections[fd].request.getBody() << std::endl;
+                    connections[fd].headers_parsed = true;
+                    connections[fd].body_start = pos + 4;
+                    connections[fd].content_length = connections[fd].request.getValue("Content-Length");
+                    connections[fd].received_body = 0;
                     connections[fd].request.print();
                 }
+                std::cout << "Complete HTTP request received!" << std::endl;
+                std::cout << "Full request so far:\n" << connections[fd].buffer << std::endl;
+                
+                // After parsing, you might want to keep the buffer for pipelined requests
+                // or clear it if connection will close
+                LocationConfig locationconfig;
+                Response.setRequest(connections[fd].request);
+                if (!data.locations.empty())
+                {
+                    locationconfig = *findLocation(connections[fd].request.getPath(), data.locations);
+                    Response.setLocationConfig(locationconfig);
+                }
+                Response.setConfig(data);
+                
+                std::cout << "getter path " << connections[fd].request.getPath() << std::endl;
+                // //generate response based on parsed data
+                connections[fd].response = Response.makeResponse(connections[fd].request.getStatus());
+                std::cout << "\033[33m" << connections[fd].response << "\n" << "\033[0m";
+                
+                connections[fd].bytes_sent = 0;
+                struct epoll_event ev;
+                ev.events = EPOLLOUT | EPOLLRDHUP;
+                ev.data.fd = fd; //Attach FD for identification
+                epoll_ctl(_epoll_fd, EPOLL_CTL_MOD, fd, &ev);
+                // //send response
+                // send(fd, connections[fd].response.c_str(), connections[fd].response.length(), 0);
             }
-            // catch(int status_code)
-            // {
-            //     connections[fd].response = Response.buildErrorResponse(status_code);
-            //     connections[fd].bytes_sent = 0;
-            //     struct epoll_event ev;
-            //     ev.events = EPOLLOUT | EPOLLRDHUP;
-            //     ev.data.fd = fd; //Attach FD for identification
-            //     epoll_ctl(_epoll_fd, EPOLL_CTL_MOD, fd, &ev);
-            //     return ;
-            // }
-            std::cout << "Complete HTTP request received!" << std::endl;
-            std::cout << "Full request so far:\n" << connections[fd].buffer << std::endl;
-            
-            // After parsing, you might want to keep the buffer for pipelined requests
-            // or clear it if connection will close
-            LocationConfig locationconfig;
-            Response.setRequest(connections[fd].request);
-            if (!data.locations.empty())
+        }
+        if (conn.headers_parsed && !conn.body_done)
+        {
+            size_t available = buf.size() - conn.body_start;
+
+            if (available > 0)
             {
-                locationconfig = *findLocation(connections[fd].request.getPath(), data.locations);
-                Response.setLocationConfig(locationconfig);
+                size_t to_read = std::min(
+                    available,
+                    conn.content_length - conn.received_body
+                );
+
+                std::string chunk = buf.substr(conn.body_start, to_read);
+
+                conn.request.setBody(chunk);  // 🔥 send to your friend
+
+                conn.received_body += to_read;
+
+                // remove consumed part
+                buf.erase(conn.body_start, to_read);
+
+                if (conn.received_body >= conn.content_length)
+                {
+                    conn.body_done = true;
+                    std::cout << "✅ Body fully received\n";
+                }
             }
-            Response.setConfig(data);
-            
-            std::cout << "getter path " << connections[fd].request.getPath() << std::endl;
-            // //generate response based on parsed data
-            connections[fd].response = Response.makeResponse(connections[fd].request.getStatus());
-            std::cout << "\033[33m" << connections[fd].response << "\n" << "\033[0m";
-            
-            connections[fd].bytes_sent = 0;
-            struct epoll_event ev;
-            ev.events = EPOLLOUT | EPOLLRDHUP;
-            ev.data.fd = fd; //Attach FD for identification
-            epoll_ctl(_epoll_fd, EPOLL_CTL_MOD, fd, &ev);
-            // //send response
-            // send(fd, connections[fd].response.c_str(), connections[fd].response.length(), 0);
         }
     }
 
 }
+
 
 void Server::removeClient(int fd)
 {

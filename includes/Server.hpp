@@ -32,6 +32,13 @@ struct Connection
     bool force_close;
     Connection();
     Connection(int fd);
+
+    bool headers_parsed;
+    bool body_done;
+    
+    size_t body_start;
+    size_t content_length;
+    size_t received_body;
     /*
     The map is working as:
 
@@ -76,6 +83,8 @@ class Server
         void handleWrite(int fd);
         void updateClientActivity(int fd);
         void closeTimedOutClients();
+
+        void bodyRemainder(Connection &conn);
 };
 
 /*

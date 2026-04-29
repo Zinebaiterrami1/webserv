@@ -1,15 +1,15 @@
 # include "../includes/Server.hpp"
 
 #define MAX_EVENTS 50
-#define CLIENT_TIMEOUT_SECONDS 30
+#define CLIENT_TIMEOUT_SECONDS 10
 
 Server::Server() : data()
 {
     
 }
 
-Connection::Connection() : fd(-1), buffer(""), response(""), bytes_sent(0), request_parsed(false), last_activity(std::time(NULL)) {}
-Connection::Connection(int fd) : fd(fd), buffer(""), response(""), bytes_sent(0), request_parsed(false), last_activity(std::time(NULL)) {}
+Connection::Connection() : fd(-1), buffer(""), response(""), bytes_sent(0), request_parsed(false), last_activity(std::time(NULL)), force_close(false), parsed_header(false), expected_body_size(0), client_fd(-1) {}
+Connection::Connection(int fd) : fd(fd), buffer(""), response(""), bytes_sent(0), request_parsed(false), last_activity(std::time(NULL)), force_close(false), parsed_header(false), expected_body_size(0), client_fd(-1) {}
 
 void Server::initSockets()
 {
@@ -214,83 +214,31 @@ void Server::handleClient(int fd)
         size_t pos = connections[fd].buffer.find("\r\n\r\n");
         if(pos != std::string::npos)
         {
-            // If Content-Length exists and body is incomplete, wait for more bytes.
-            size_t expectedTotal = pos + 4;
-            std::string headerSection = connections[fd].buffer.substr(0, pos);
-            std::istringstream headerStream(headerSection);
-            std::string line;
-            bool hasContentLength = false;
-            size_t contentLength = 0;
-
-            if (std::getline(headerStream, line))
-            {
-                while (std::getline(headerStream, line))
-                {
-                    if (!line.empty() && line[line.size() - 1] == '\r')
-                        line.erase(line.size() - 1);
-
-                    size_t colon = line.find(':');
-                    if (colon == std::string::npos)
-                        continue;
-
-                    std::string key = line.substr(0, colon);
-                    std::string value = line.substr(colon + 1);
-
-                    while (!value.empty() && (value[0] == ' ' || value[0] == '\t'))
-                        value.erase(0, 1);
-
-                    if (key == "Content-Length" || key == "content-length" || key == "CONTENT-LENGTH")
-                    {
-                        bool numeric = !value.empty();
-                        for (size_t i = 0; i < value.size(); ++i)
-                        {
-                            if (!std::isdigit(static_cast<unsigned char>(value[i])))
-                            {
-                                numeric = false;
-                                break;
-                            }
-                        }
-                        if (numeric)
-                        {
-                            hasContentLength = true;
-                            contentLength = static_cast<size_t>(std::strtoul(value.c_str(), NULL, 10));
-                        }
-                        break;
-                    }
-                }
-            }
-
-            if (hasContentLength)
-            {
-                expectedTotal += contentLength;
-                if (connections[fd].buffer.size() < expectedTotal)
-                    return ;
-            }
-
             if(!connections[fd].request_parsed)
             {
-                if(!connections[fd].request.parseRequest(connections[fd].buffer))
-                    return ;
-
-                connections[fd].request_parsed = true;
-                connections[fd].request.print();
+                if(connections[fd].request.parseRequest(connections[fd].buffer))
+                {
+                    connections[fd].request_parsed = true;
+                    connections[fd].request.print();
+                }
             }
+            /*
+            For handleClient() with large POST:
+            Your current handleClient already works! It:
 
-            if (!connections[fd].request_parsed)
-                return ;
-            // catch(int status_code)
-            // {
-            //     connections[fd].response = Response.buildErrorResponse(status_code);
-            //     connections[fd].bytes_sent = 0;
-            //     struct epoll_event ev;
-            //     ev.events = EPOLLOUT | EPOLLRDHUP;
-            //     ev.data.fd = fd; //Attach FD for identification
-            //     epoll_ctl(_epoll_fd, EPOLL_CTL_MOD, fd, &ev);
-            //     return ;
-            // }
+            Receives data chunks
+
+            Appends to buffer
+
+            When \r\n\r\n found, calls parseRequest()
+
+            parseRequest() extracts full body based on Content-Length
+
+            Response is generated
+            */
             std::cout << "Complete HTTP request received!" << std::endl;
             std::cout << "Full request so far:\n" << connections[fd].buffer << std::endl;
-
+            
             // After parsing, you might want to keep the buffer for pipelined requests
             // or clear it if connection will close
             LocationConfig locationconfig;
@@ -302,6 +250,7 @@ void Server::handleClient(int fd)
             }
             Response.setConfig(data);
             
+            std::cout << "getter path " << connections[fd].request.getPath() << std::endl;
             // //generate response based on parsed data
             connections[fd].response = Response.makeResponse(connections[fd].request.getStatus());
             std::cout << "\033[33m" << connections[fd].response << "\n" << "\033[0m";
@@ -317,6 +266,7 @@ void Server::handleClient(int fd)
     }
 
 }
+
 
 void Server::removeClient(int fd)
 {
@@ -391,7 +341,6 @@ void Server::handleWrite(int fd) {
 
     Connection& conn = connections[fd];
     size_t remaining = conn.response.size() - conn.bytes_sent;
-
     ssize_t sent = send(fd, conn.response.c_str() + conn.bytes_sent, remaining, 0);
     if(sent == -1)
     {
@@ -409,8 +358,11 @@ void Server::handleWrite(int fd) {
     if(conn.bytes_sent >= conn.response.size())
     {
         // Response fully sent
-        if(shouldCloseConnection(conn))
+        if (conn.force_close || shouldCloseConnection(conn))
+        {
+            std::cout << "force close " << conn.force_close << std::endl;
             removeClient(fd);
+        }
         else
         {
             // Back to reading
@@ -425,12 +377,6 @@ void Server::handleWrite(int fd) {
             conn.bytes_sent = 0;
             conn.request_parsed = false;
         }
-        // // ✅ Done sending everything
-        // else if (conn.bytes_sent == conn.response.size())
-        // {
-        //     // switch back to READ or close
-        //     removeClient(fd); // or keep-alive later
-        // }
     }
 }
 
@@ -442,24 +388,124 @@ void Server::updateClientActivity(int fd)
     it->second.last_activity = std::time(NULL);
 }
 
+// void Server::closeTimedOutClients()
+// {
+//     response Response;
+
+//     std::time_t now = std::time(NULL);
+//     std::vector<int> timeOutFds;
+
+//     for(std::map<int, Connection>::const_iterator it = connections.begin(); it != connections.end(); it++)
+//     {
+//         if((now - it->second.last_activity) > CLIENT_TIMEOUT_SECONDS)
+//             timeOutFds.push_back(it->first); //fd
+//     }
+//     for(size_t i = 0; i < timeOutFds.size(); i++)
+//     {
+//         int fd = timeOutFds[i];
+//         std::cout << "Client timeout fd: " << timeOutFds[i] << std::endl;
+//         /*
+//             // Create a 408 Request Timeout response
+//             std::string timeoutResponse = "HTTP/1.1 408 Request Timeout\r\n";
+//             timeoutResponse += "Content-Type: text/plain\r\n";
+//             timeoutResponse += "Content-Length: 16\r\n";
+//             timeoutResponse += "Connection: close\r\n";
+//             timeoutResponse += "\r\n";
+//             timeoutResponse += "Request Timeout\r\n";
+            
+//             // Send it to the client
+//             send(timeOutFds[i], timeoutResponse.c_str(), timeoutResponse.length(), 0);
+//         */
+//         //Build response AND store it
+//         connections[fd].response = Response.buildErrorResponse(408);
+//         connections[fd].bytes_sent = 0;
+//         connections[fd].force_close = true;
+//         //Switch socket to WRITE mode
+//         struct epoll_event ev;
+//         ev.events = EPOLLOUT | EPOLLRDHUP;
+//         ev.data.fd = fd;
+//         epoll_ctl(_epoll_fd, EPOLL_CTL_MOD, fd, &ev);
+//         // removeClient(timeOutFds[i]);
+//     }
+// }
+
+//simple approach
 void Server::closeTimedOutClients()
 {
+    response Response;
+    Response.setConfig(data);
     std::time_t now = std::time(NULL);
     std::vector<int> timeOutFds;
 
-    for(std::map<int, Connection>::const_iterator it = connections.begin(); it != connections.end(); it++)
+    // First, collect all timed out clients
+    for(std::map<int, Connection>::iterator it = connections.begin(); it != connections.end(); it++)
     {
         if((now - it->second.last_activity) > CLIENT_TIMEOUT_SECONDS)
-            timeOutFds.push_back(it->first); //fd
+        {
+            timeOutFds.push_back(it->first);
+        }
     }
+    
+    // Then remove them (don't try to send response)
     for(size_t i = 0; i < timeOutFds.size(); i++)
     {
-        std::cout << "Client timeout fd: " << timeOutFds[i] << std::endl;
-
+        int fd = timeOutFds[i];
+        // Queue 408 response
+        connections[fd].response = Response.buildErrorResponse(408);
+        connections[fd].bytes_sent = 0;
+        connections[fd].force_close = true;
         
-        removeClient(timeOutFds[i]);
+        // Switch to write mode
+        handleWrite(fd);
+        
+        std::cout << "Client timeout fd: " << timeOutFds[i] << std::endl;
+        // removeClient(timeOutFds[i]);
     }
 }
+
+// void Server::closeTimedOutClients()
+// {
+//     response Response;
+//     std::time_t now = std::time(NULL);
+//     std::vector<int> timeOutFds;
+
+//     for(std::map<int, Connection>::const_iterator it = connections.begin(); it != connections.end(); it++)
+//     {
+//         if((now - it->second.last_activity) > CLIENT_TIMEOUT_SECONDS)
+//             timeOutFds.push_back(it->first);
+//     }
+    
+//     // Process each timeout client separately
+//     for(size_t i = 0; i < timeOutFds.size(); i++)
+//     {
+//         int fd = timeOutFds[i];
+        
+//         // Check if connection still exists (might have been removed)
+//         std::map<int, Connection>::iterator it = connections.find(fd);
+//         if(it == connections.end())
+//             continue; //if i remove it i got seg
+        
+//         // // Check if socket is still valid
+//         // int flag = fcntl(fd, F_GETFD);
+//         // if(flag == -1)
+//         // {
+//         //     removeClient(fd);
+//         //     continue;
+//         // }
+        
+//         // Queue 408 response
+//         it->second.response = Response.buildErrorResponse(408);
+//         it->second.bytes_sent = 0;
+//         it->second.force_close = true;
+        
+//         // Switch to write mode
+//         handleWrite(fd);
+        
+//         std::cout << "Timeout: queued 408 for fd " << fd << std::endl;
+//     }
+// }
+
+
 /*
 Option 2: Let Response handle location matching internally
 Modify Response to accept the full ConfigParser data and find the right location itself.

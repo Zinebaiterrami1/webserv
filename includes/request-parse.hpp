@@ -5,6 +5,9 @@
 # include <map>
 # include <cstdlib>
 # include <sstream>
+# include <fcntl.h>
+# include <unistd.h>
+# include <cstdio>
 # include "../parsing/ServerConfig.hpp"
 
 struct HttpRequest
@@ -17,6 +20,10 @@ struct HttpRequest
     int status;
     int contentLength;
     bool parsed;
+    size_t start_body;
+    size_t bytes_len;
+    size_t received;
+    bool body_complete;
 };
 
 class HttpRequestParser
@@ -54,6 +61,8 @@ class HttpRequestParser
         int pathIsInvalid();
         int httpVersionIsInvalid();
         int headerIsInvalid();
-
+        int handleBody(std::string body);
         ServerConfig info;
 };
+
+std::string generatefile();
