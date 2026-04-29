@@ -16,6 +16,10 @@ class LocationConfig
         bool autoindex;
         std::string cgi_pass;
         std::map<std::string, std::string> cgi_ext;// key: extension, value: cgi_path
+        bool has_return;    
+        int number;
+        std::string url_return;
+
 };
 
 #endif

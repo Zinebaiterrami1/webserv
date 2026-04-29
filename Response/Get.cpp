@@ -111,9 +111,11 @@ std::string response::readFile(const std::string& path)
     while (file.read(buffer, sizeof(buffer)))
         body.append(buffer, file.gcount());
 
+    body.append(buffer, file.gcount());
 
     return body;
 }
+
 
 
 std::string response::getContentType(const std::string& path)
