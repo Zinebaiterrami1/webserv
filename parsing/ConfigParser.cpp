@@ -119,7 +119,6 @@ void ConfigParser::parseServerBlock(std::ifstream &file)
             return;
         }
 
-        /* LOCATION */
         if (line.find("location") == 0 && line.find('{') != std::string::npos)
         {
             parseLocationBlock(file, server, line);
@@ -136,7 +135,6 @@ void ConfigParser::parseServerBlock(std::ifstream &file)
         std::string key = line.substr(0, pos);
         std::string value = trim(line.substr(pos + 1));
 
-        /* SERVER RULES */
         if (key == "listen")
         {
             if (listenSet)
@@ -196,7 +194,6 @@ void ConfigParser::parseServerBlock(std::ifstream &file)
     throw std::runtime_error("Missing '}' in server");
 }
 
-/* ================= LOCATION ================= */
 
 void ConfigParser::parseLocationBlock(std::ifstream &file, ServerConfig &server, const std::string &firstLine)
 {
@@ -266,6 +263,11 @@ void ConfigParser::parseLocationBlock(std::ifstream &file, ServerConfig &server,
             location.cgi_pass = value;
             location.cgi_ext[location.path] = value;
         }
+        // else if(value == return)
+        // {
+        //     // location.return_v = value;
+        //     location.return_v[]
+        // }
 
         else
             throw std::runtime_error("Unknown directive: " + key);

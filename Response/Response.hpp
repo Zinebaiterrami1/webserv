@@ -43,6 +43,8 @@ public:
     std::string saveToFile(HttpRequestParser &request, LocationConfig loc) ;
 
     std::string buildFullPath();
+    std::string generateAutoIndex(const std::string& path);
+
     bool isValidPath(const std::string& path);
     bool isDirectory(const std::string& path);
     std::string handleDirectory(std::string path);
