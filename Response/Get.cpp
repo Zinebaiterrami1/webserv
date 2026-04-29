@@ -30,6 +30,7 @@ std::string response::buildErrorResponse(int code)
     std::map<int, std::string>::const_iterator it;
 
     it = serverConfig->error_pages.find(code);
+
     if (it != serverConfig->error_pages.end())
     {
         path = it->second;
@@ -234,7 +235,7 @@ std::string response::handleGet()
         std::string body = readFile(fullPath);
         std::string contentType = getContentType(fullPath);
 
-        return buildResponse(body, contentType);//if have // 2 
+        return buildResponse(body, contentType);
     }
     catch (int code)
     {
