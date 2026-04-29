@@ -18,7 +18,7 @@ class LocationConfig
         std::map<std::string, std::string> cgi_ext;// key: extension, value: cgi_path
         bool has_return;    
         int number;
-        std::string url_return;
+        std::string return_url;
 
 };
 

@@ -263,11 +263,24 @@ void ConfigParser::parseLocationBlock(std::ifstream &file, ServerConfig &server,
             location.cgi_pass = value;
             location.cgi_ext[location.path] = value;
         }
-        // else if(value == return)
-        // {
-        //     // location.return_v = value;
-        //     location.return_v[]
-        // }
+        else if(key == "return")
+        {
+            std::stringstream ss(value);
+
+            int code;
+            std::string url;
+            ss >> code >> url;
+
+            location.has_return = true;
+            location.number = code;
+            location.return_url = url;
+
+
+            std::cout << "------------> " <<  location.has_return << std::endl;
+            std::cout << "------------> " <<  location.number << std::endl;
+            std::cout << "------------> " <<  location.return_url << std::endl;
+
+        }
 
         else
             throw std::runtime_error("Unknown directive: " + key);

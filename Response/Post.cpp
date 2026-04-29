@@ -8,18 +8,21 @@
 //     return true;
 // }
 
-std::string extractfile(std::string requestPath){
-    if(requestPath.find("/uploads/") != std::string::npos)
-        return requestPath.substr(8);
-    return requestPath;
+std::string generatefile(){
+    std::string chars = "abcdefghijklmnopABCDEFJHIGKLMNOP123456790";
+    std::string filename;
+    for(int i = 0; i < 5; i++){
+        filename += chars[rand() % chars.size()];
+    }
+    return filename.c_str();
 }
 
 std::string response::saveToFile(HttpRequestParser &request, LocationConfig loc){
     std::string path;
     if(!loc.upload_path.empty())
-        path = loc.upload_path + extractfile(request.getPath());
+        path = loc.upload_path + "/" + generatefile();
     else 
-        path = loc.root + request.getPath();
+        path = loc.root + "/" + generatefile();
     std::cout <<  "\033[31m" << "path : " << path << "\033[0m" << std::endl;
     std::ofstream file(path.c_str(), std::ios::binary);
     if(!file.is_open())
@@ -42,8 +45,11 @@ std::string response::errorhandling(){
         throw 413;
     // if(request.hasHeader("Content-Type") && !isValidContentType(request.getHeader("Content-Type"))) //Si le client met un Content-Type qui n’est pas supporté par le serveur → serveur ne peut pas traiter la requête → il renvoie 415 Unsupported Media Type
     //     throw 415;
-    if(request.getBody().size() != (size_t)atoi(request.getValue("Content-Length").c_str())) //incomplet body or body to long 
-        throw 400;
+    // if(request.getBody().size() != (size_t)atoi(request.getValue("Content-Length").c_str())) //incomplet body or body to long 
+    // {
+    //     std::cout << "---------------" <<  request.getBody().size() << "-------------- " << atoi(request.getValue("Content-Length").c_str()) << "\n";
+    //     throw 400;
+    // }
     return "";
 }
 
@@ -63,10 +69,9 @@ long getTimeMs()
 
 
 void checkTimeout(pid_t pid, double start){
-    
-    while(1){
-        int status = 0;
-        int result = waitpid(pid, &status, WNOHANG);
+    int result;
+    int status;
+    while((result = waitpid(pid, &status, WNOHANG)) == 0 && time(NULL) - start > 7){
         if(result < 0)
             throw 500;
         if(result > 0)
@@ -75,7 +80,7 @@ void checkTimeout(pid_t pid, double start){
                 throw 500;
             break;
         }
-        if(getTimeMs() - start > 5000)
+        if(time(NULL) - start > 7)
         {
             kill(pid, SIGKILL);
             waitpid(pid, &status, 0);
@@ -161,7 +166,7 @@ void setEXEC(EXECsetUP *EXECsetup){
     EXECsetup->pid = fork();
     if(EXECsetup->pid < 0)
         throw 500;
-    EXECsetup->start = getTimeMs();
+    EXECsetup->start = time(NULL);
 }
 
 void execScript(EXECsetUP &EXECsetup, CGIsetUP &CGIsetup){
@@ -191,26 +196,49 @@ void writeToScript(HttpRequestParser request, EXECsetUP &EXECsetup){
     close(EXECsetup.in_pipe[1]);
 }
 
+
+// void readFromScript(EXECsetUP &EXECsetup){
+//         char buffer[4000];
+//         int bytes_read = read(EXECsetup.out_pipe[0], buffer, sizeof(buffer));
+//         if(bytes_read == -1)
+//             throw 500;
+//         EXECsetup.scriptOut.append(buffer, bytes_read);
+//         if(bytes_read < content lentgh)
+//             enum = build response;
+            
+//         close(EXECsetup.out_pipe[0]);
+// }
+
 void readFromScript(EXECsetUP &EXECsetup){
-        char buffer[1000];
+        char buffer[4000];
         int bytes;
-        while((bytes = read(EXECsetup.out_pipe[0], buffer, sizeof(buffer))) > 0){
-            EXECsetup.scriptOut.append(buffer, bytes);
-        }
+        bytes = read(EXECsetup.out_pipe[0], buffer, sizeof(buffer));
+        if(bytes < 0)
+            throw 500;
+        EXECsetup.scriptOut.append(buffer, bytes);
+        // char buffer[1000];
+        // int bytes_read= read(EXECsetup.out_pipe[0], buffer, sizeof(buffer));
+        // if(bytes_read == -1)
+        //     throw 500;
+        // while(bytes_read> 0){
+        //     EXECsetup.scriptOut.append(buffer, bytes_read);
+        //     bytes_read= read(EXECsetup.out_pipe[0], buffer, sizeof(buffer));
+        // }
         close(EXECsetup.out_pipe[0]);
 }
 
 // std::string scriptResponse(EXECsetUP &EXECsetup){
 //     std::ostringstream response;
+//     // std::string body = ;
 //     if(EXECsetup.scriptOut.find("Content-Type") == std::string::npos 
 //         && EXECsetup.scriptOut.find("Content-type") == std::string::npos){
 //         response << "HTTP/1.1 200 OK\r\n"
 //                 << "Content-Type: text/html\r\n"
 //                 << "Content-Length: "
-//                 // << "Connection: close\r\n"
+//                 << "Connection: close\r\n"
 //                 << EXECsetup.scriptOut.size() 
 //                 << "\r\n\r\n";
-//             // std::cout << "\033[34m" << EXECsetup.scriptOut << "\n" << "\033[0m";
+//             std::cout << "\033[34m" << EXECsetup.scriptOut << "\n" << "\033[0m";
 //         return response.str() + EXECsetup.scriptOut + "\n";
 //     }
 //     response << "HTTP/1.1 200 OK\r\n"
@@ -323,34 +351,41 @@ std::string response::executeCGI(){
 std::string response::handlePOST(){ 
     try{
         loc = getLocation(); 
-        std::cout << "\033[34m" << "cgi_pass :" << loc.cgi_pass << "\033[0m" << "\n";
-        if (!loc.cgi_ext.empty())
-        {
-            std::cout << "\033[34m"
-                << "cgi_ext : " << loc.cgi_ext.begin()->first
-                << " => " << loc.cgi_ext.begin()->second
-                << "\033[0m" << std::endl;
-        }
-        else
-        {
-            std::cout << "\033[31m"
-                    << "cgi_ext is empty"
-                    << "\033[0m" << std::endl;
-        }
-        std::cout << "\033[34m" << "path : " << loc.path << "\033[0m" << "\n";
-        std::cout << "\033[34m" << "root : " << loc.root << "\033[0m" << "\n";
-        std::cout << "\033[34m" << "upload path : " << loc.upload_path << "\033[0m" << "\n";
-        std::cout << "\033[34m" << "autoindex : " << loc.autoindex << "\033[0m" << "\n";
-        std::cout << "\033[34m" << "\033[0m" << "\n";
+        // std::cout << "\033[34m" << "cgi_pass :" << loc.cgi_pass << "\033[0m" << "\n";
+        // if (!loc.cgi_ext.empty())
+        // {
+        //     std::cout << "\033[34m"
+        //         << "cgi_ext : " << loc.cgi_ext.begin()->first
+        //         << " => " << loc.cgi_ext.begin()->second
+        //         << "\033[0m" << std::endl;
+        // }
+        // else
+        // {
+        //     std::cout << "\033[31m"
+        //             << "cgi_ext is empty"
+        //             << "\033[0m" << std::endl;
+        // }
+        // std::cout << "\033[34m" << "path : " << loc.path << "\033[0m" << "\n";
+        // std::cout << "\033[34m" << "root : " << loc.root << "\033[0m" << "\n";
+        // std::cout << "\033[34m" << "upload path : " << loc.upload_path << "\033[0m" << "\n";
+        // std::cout << "\033[34m" << "autoindex : " << loc.autoindex << "\033[0m" << "\n";
+        // std::cout << "\033[34m" << "\033[0m" << "\n";
 
-        std::cout << "\033[31m" << "REQUEST :" << "\033[0m" << "\n";
-        request.print();
+        // std::cout << "\033[31m" << "REQUEST :" << "\033[0m" << "\n";
+        // request.print();
 
         errorhandling();
         std::string ext = getExtension(request.getPath());
         if(loc.cgi_ext.find(ext) != loc.cgi_ext.end())
             return executeCGI();
-        return saveToFile(request, getLocation());
+        // else if(!request.getPath().empty())
+        //     throw 400;
+        // else if(!ext.empty())
+        //     throw 400;
+        else if(!loc.upload_path.empty())
+            return saveToFile(request, getLocation());
+        else 
+            throw 400;
     }
     catch(int code){
         return buildErrorResponse(code);
