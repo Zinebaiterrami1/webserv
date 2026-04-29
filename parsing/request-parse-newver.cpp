@@ -367,7 +367,7 @@ bool strToint(std::string value)
 
 int HttpRequestParser::headerIsInvalid()
 {
-      std::cout << "ssscccccvvvvvvvvvvvvccccccsssssssssss" << std::endl;
+    std::cout << "ssscccccvvvvvvvvvvvvccccccsssssssssss" << std::endl;
     //check on header if body is not empty
     std::map<std::string, std::string>::const_iterator it;
     std::map<std::string, std::string>::const_iterator ct;

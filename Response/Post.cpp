@@ -197,17 +197,17 @@ void writeToScript(HttpRequestParser request, EXECsetUP &EXECsetup){
 }
 
 
-void readFromScript(EXECsetUP &EXECsetup){
-        char buffer[4000];
-        int bytes_read = read(EXECsetup.out_pipe[0], buffer, sizeof(buffer));
-        if(bytes_read == -1)
-            throw 500;
-        EXECsetup.scriptOut.append(buffer, bytes_read);
-        if(bytes_read < content lentgh)
-            enum = build response;
+// void readFromScript(EXECsetUP &EXECsetup){
+//         char buffer[4000];
+//         int bytes_read = read(EXECsetup.out_pipe[0], buffer, sizeof(buffer));
+//         if(bytes_read == -1)
+//             throw 500;
+//         EXECsetup.scriptOut.append(buffer, bytes_read);
+//         if(bytes_read < content lentgh)
+//             enum = build response;
             
-        close(EXECsetup.out_pipe[0]);
-}
+//         close(EXECsetup.out_pipe[0]);
+// }
 
 void readFromScript(EXECsetUP &EXECsetup){
         char buffer[4000];
@@ -378,11 +378,14 @@ std::string response::handlePOST(){
         std::string ext = getExtension(request.getPath());
         if(loc.cgi_ext.find(ext) != loc.cgi_ext.end())
             return executeCGI();
-        else if(!request.getPath().empty())
-            throw 400;
+        // else if(!request.getPath().empty())
+        //     throw 400;
         // else if(!ext.empty())
-        //     throw 405;
-        return saveToFile(request, getLocation());
+        //     throw 400;
+        else if(!loc.upload_path.empty())
+            return saveToFile(request, getLocation());
+        else 
+            throw 400;
     }
     catch(int code){
         return buildErrorResponse(code);

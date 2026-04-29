@@ -31,7 +31,6 @@ std::string response::buildErrorResponse(int code)
     std::map<int, std::string>::const_iterator it;
 
     it = serverConfig->error_pages.find(code);
-
     if (it != serverConfig->error_pages.end())
     {
         path = it->second;
