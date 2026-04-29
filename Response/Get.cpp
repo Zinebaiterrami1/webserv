@@ -217,7 +217,7 @@ std::string response::handleGet()
 
         std::string contentType = getContentType(fullPath);
 
-        return buildResponse(body, contentType);
+        return buildResponse(body, contentType);//if have // 2 
     }
     catch (int code)
     {

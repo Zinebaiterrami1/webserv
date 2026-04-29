@@ -45,8 +45,11 @@ std::string response::errorhandling(){
         throw 413;
     // if(request.hasHeader("Content-Type") && !isValidContentType(request.getHeader("Content-Type"))) //Si le client met un Content-Type qui n’est pas supporté par le serveur → serveur ne peut pas traiter la requête → il renvoie 415 Unsupported Media Type
     //     throw 415;
-    if(request.getBody().size() != (size_t)atoi(request.getValue("Content-Length").c_str())) //incomplet body or body to long 
-        throw 400;
+    // if(request.getBody().size() != (size_t)atoi(request.getValue("Content-Length").c_str())) //incomplet body or body to long 
+    // {
+    //     std::cout << "---------------" <<  request.getBody().size() << "-------------- " << atoi(request.getValue("Content-Length").c_str()) << "\n";
+    //     throw 400;
+    // }
     return "";
 }
 
@@ -66,10 +69,9 @@ long getTimeMs()
 
 
 void checkTimeout(pid_t pid, double start){
-    
-    while(1){
-        int status = 0;
-        int result = waitpid(pid, &status, WNOHANG);
+    int result;
+    int status;
+    while((result = waitpid(pid, &status, WNOHANG)) == 0 && time(NULL) - start > 7){
         if(result < 0)
             throw 500;
         if(result > 0)
@@ -78,7 +80,7 @@ void checkTimeout(pid_t pid, double start){
                 throw 500;
             break;
         }
-        if(getTimeMs() - start > 5000)
+        if(time(NULL) - start > 7)
         {
             kill(pid, SIGKILL);
             waitpid(pid, &status, 0);
@@ -164,7 +166,7 @@ void setEXEC(EXECsetUP *EXECsetup){
     EXECsetup->pid = fork();
     if(EXECsetup->pid < 0)
         throw 500;
-    EXECsetup->start = getTimeMs();
+    EXECsetup->start = time(NULL);
 }
 
 void execScript(EXECsetUP &EXECsetup, CGIsetUP &CGIsetup){
@@ -194,6 +196,19 @@ void writeToScript(HttpRequestParser request, EXECsetUP &EXECsetup){
     close(EXECsetup.in_pipe[1]);
 }
 
+
+void readFromScript(EXECsetUP &EXECsetup){
+        char buffer[4000];
+        int bytes_read = read(EXECsetup.out_pipe[0], buffer, sizeof(buffer));
+        if(bytes_read == -1)
+            throw 500;
+        EXECsetup.scriptOut.append(buffer, bytes_read);
+        if(bytes_read < content lentgh)
+            enum = build response;
+            
+        close(EXECsetup.out_pipe[0]);
+}
+
 void readFromScript(EXECsetUP &EXECsetup){
         char buffer[4000];
         int bytes;
@@ -201,6 +216,14 @@ void readFromScript(EXECsetUP &EXECsetup){
         if(bytes < 0)
             throw 500;
         EXECsetup.scriptOut.append(buffer, bytes);
+        // char buffer[1000];
+        // int bytes_read= read(EXECsetup.out_pipe[0], buffer, sizeof(buffer));
+        // if(bytes_read == -1)
+        //     throw 500;
+        // while(bytes_read> 0){
+        //     EXECsetup.scriptOut.append(buffer, bytes_read);
+        //     bytes_read= read(EXECsetup.out_pipe[0], buffer, sizeof(buffer));
+        // }
         close(EXECsetup.out_pipe[0]);
 }
 
@@ -357,6 +380,8 @@ std::string response::handlePOST(){
             return executeCGI();
         else if(!request.getPath().empty())
             throw 400;
+        // else if(!ext.empty())
+        //     throw 405;
         return saveToFile(request, getLocation());
     }
     catch(int code){
