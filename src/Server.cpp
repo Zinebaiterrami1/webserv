@@ -8,8 +8,8 @@ Server::Server() : data()
     
 }
 
-Connection::Connection() : fd(-1), buffer(""), response(""), bytes_sent(0), request_parsed(false), last_activity(std::time(NULL)), force_close(false), parsed_header(false), expected_body_size(0), client_fd(-1) {}
-Connection::Connection(int fd) : fd(fd), buffer(""), response(""), bytes_sent(0), request_parsed(false), last_activity(std::time(NULL)), force_close(false), parsed_header(false), expected_body_size(0), client_fd(-1) {}
+Connection::Connection() : fd(-1), buffer(""), response(""), bytes_sent(0), request_parsed(false), last_activity(std::time(NULL)), force_close(false), headers_parsed(false), body_done(false), body_start(0), content_length(0), received_body(0) {}
+Connection::Connection(int fd) : fd(fd), buffer(""), response(""), bytes_sent(0), request_parsed(false), last_activity(std::time(NULL)), force_close(false), headers_parsed(false), body_done(false), body_start(0), content_length(0), received_body(0) {}
 
 void Server::initSockets()
 {
@@ -183,105 +183,125 @@ void Server::acceptClient(int server_fd)
  */
 void Server::handleClient(int fd)
 {
-    std::vector<char> buffer(4096); // Allocate a buffer of 1024 bytes
+    std::vector<char> buffer(4096);
     ssize_t byte_received = recv(fd, buffer.data(), buffer.size(), 0);
     response Response;
 
     if(byte_received == -1)
     {
-        //Handle error (check errno)
         perror("recv failed");
         return ;
     }
     else if(byte_received == 0)
     {
-        //connection closed by peer
         std::cout << "connection closed fd : " << fd << std::endl;
-        removeClient(fd);  // You need to implement this
+        removeClient(fd);
         return ;
     }
-    else
+    
+    updateClientActivity(fd);
+    
+    Connection &conn = connections[fd];
+    std::string receivedData(buffer.begin(), buffer.begin() + byte_received);
+    conn.buffer += receivedData;
+    
+    std::cout << "Received " << byte_received << " byte from fd " << fd << std::endl;
+    std::cout << "Current buffer size: " << conn.buffer.size() << std::endl;
+
+    // STEP 1: Parse headers if not done yet
+    if(!conn.headers_parsed)
     {
-        std::string& buf = connections[fd].buffer;
-        updateClientActivity(fd);
-        //Process the receiving data
-        // FIX: Append received data to existing buffer for this client
-        std::string receivedData(buffer.begin(), buffer.begin() + byte_received);
-        connections[fd].buffer += receivedData; //Append to client's buffer
-        std::cout << "Received " << byte_received << " byte from fd " << fd << std::endl;
-        std::cout << "Current buffer size: " << connections[fd].buffer.size() << std::endl;
-
-        //check if we have a complete HTTP request
-        if(!connections[fd].headers_parsed)
+        size_t pos = conn.buffer.find("\r\n\r\n");
+        if(pos != std::string::npos)
         {
-            size_t pos = connections[fd].buffer.find("\r\n\r\n");
-            if(pos != std::string::npos)
+            // Parse the request
+            if(!conn.request_parsed)
             {
-                if(connections[fd].request.parseRequest(connections[fd].buffer))
+                if(conn.request.parseRequest(conn.buffer))
                 {
-                    connections[fd].headers_parsed = true;
-                    connections[fd].body_start = pos + 4;
-                    connections[fd].content_length = connections[fd].request.getValue("Content-Length");
-                    connections[fd].received_body = 0;
-                    connections[fd].request.print();
+                    conn.request_parsed = true;
+                    conn.request.print();
                 }
-                std::cout << "Complete HTTP request received!" << std::endl;
-                std::cout << "Full request so far:\n" << connections[fd].buffer << std::endl;
-                
-                // After parsing, you might want to keep the buffer for pipelined requests
-                // or clear it if connection will close
-                LocationConfig locationconfig;
-                Response.setRequest(connections[fd].request);
-                if (!data.locations.empty())
-                {
-                    locationconfig = *findLocation(connections[fd].request.getPath(), data.locations);
-                    Response.setLocationConfig(locationconfig);
-                }
-                Response.setConfig(data);
-                
-                std::cout << "getter path " << connections[fd].request.getPath() << std::endl;
-                // //generate response based on parsed data
-                connections[fd].response = Response.makeResponse(connections[fd].request.getStatus());
-                std::cout << "\033[33m" << connections[fd].response << "\n" << "\033[0m";
-                
-                connections[fd].bytes_sent = 0;
-                struct epoll_event ev;
-                ev.events = EPOLLOUT | EPOLLRDHUP;
-                ev.data.fd = fd; //Attach FD for identification
-                epoll_ctl(_epoll_fd, EPOLL_CTL_MOD, fd, &ev);
-                // //send response
-                // send(fd, connections[fd].response.c_str(), connections[fd].response.length(), 0);
             }
-        }
-        if (conn.headers_parsed && !conn.body_done)
-        {
-            size_t available = buf.size() - conn.body_start;
-
-            if (available > 0)
+            
+            std::cout << "✅ Headers parsed\n";
+            conn.headers_parsed = true;
+            
+            // Extract Content-Length from headers
+            std::map<std::string, std::string> headers = conn.request.getHeader();
+            std::map<std::string, std::string>::iterator it = headers.find("Content-Length");
+            if(it != headers.end())
             {
-                size_t to_read = std::min(
-                    available,
-                    conn.content_length - conn.received_body
-                );
-
-                std::string chunk = buf.substr(conn.body_start, to_read);
-
-                conn.request.setBody(chunk);  // 🔥 send to your friend
-
-                conn.received_body += to_read;
-
-                // remove consumed part
-                buf.erase(conn.body_start, to_read);
-
-                if (conn.received_body >= conn.content_length)
-                {
-                    conn.body_done = true;
-                    std::cout << "✅ Body fully received\n";
-                }
+                conn.content_length = std::stoul(it->second);
+                std::cout << "Content-Length: " << conn.content_length << "\n";
+            }
+            
+            // body_start is right after "\r\n\r\n"
+            conn.body_start = pos + 4; // pos + strlen("\r\n\r\n")
+            
+            std::cout << "Body starts at: " << conn.body_start << "\n";
+            
+            // If no body expected, mark as done
+            if(conn.content_length == 0)
+                conn.body_done = true;
+        }
+        else
+            return; // Wait for more data
+    }
+    
+    // STEP 2: Process body in chunks if needed
+    if(conn.headers_parsed && !conn.body_done)
+    {
+        size_t available = conn.buffer.size() - conn.body_start;
+        
+        if (available > 0)
+        {
+            size_t to_read = std::min(
+                available,
+                conn.content_length - conn.received_body
+            );
+            
+            std::string chunk = conn.buffer.substr(conn.body_start, to_read);
+            conn.request.setBody(chunk);  // 🔥 Your friend gets the chunk here
+            
+            conn.received_body += to_read;
+            conn.body_start += to_read;
+            
+            std::cout << "📦 Received body chunk: " << to_read << " bytes (total: " << conn.received_body << "/" << conn.content_length << ")\n";
+            
+            if (conn.received_body >= conn.content_length)
+            {
+                conn.body_done = true;
+                std::cout << "✅ Body fully received\n";
             }
         }
     }
-
+    
+    // STEP 3: Generate response when body is complete
+    if(conn.headers_parsed && conn.body_done && conn.response.empty())
+    {
+        Response.setRequest(conn.request);
+        
+        LocationConfig locationconfig;
+        if (!data.locations.empty())
+        {
+            LocationConfig* loc = findLocation(conn.request.getPath(), data.locations);
+            if(loc)
+                locationconfig = *loc;
+            Response.setLocationConfig(locationconfig);
+        }
+        Response.setConfig(data);
+        
+        std::cout << "getter path " << conn.request.getPath() << std::endl;
+        conn.response = Response.makeResponse(conn.request.getStatus());
+        std::cout << "\033[33m" << conn.response << "\n" << "\033[0m";
+        
+        conn.bytes_sent = 0;
+        struct epoll_event ev;
+        ev.events = EPOLLOUT | EPOLLRDHUP;
+        ev.data.fd = fd;
+        epoll_ctl(_epoll_fd, EPOLL_CTL_MOD, fd, &ev);
+    }
 }
 
 

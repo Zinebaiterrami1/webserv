@@ -75,6 +75,12 @@ std::string HttpRequestParser::getBody() const
     return req.body;
 }
 
+void HttpRequestParser::setBody(const std::string& bodyChunk)
+{
+    req.body += bodyChunk;  // Append chunk to body
+    std::cout << "📥 Body appended: " << bodyChunk.size() << " bytes | Total: " << req.body.size() << " bytes\n";
+}
+
 // bool HttpRequestParser::isParsed() const
 // {
 //     return true;
@@ -238,39 +244,21 @@ bool HttpRequestParser::parseRequest(std::string& raw)
     {
         req.start_body = EndofHeader + 4;
         req.received = raw.size() - req.start_body;
+        
+        // Extract Content-Length for later use
+        std::map<std::string, std::string>::iterator it = req.headers.find("Content-Length");
+        if(it != req.headers.end())
+        {
+            req.contentLength = std::stoul(it->second);
+        }
 
-        if(req.contentLength == 0)
-        {
-            req.body_complete = true;
-            req.status = 200;
-            return (req.parsed = true);
-        }
-        // req.bytes_len += req.contentLength;
-        // After storing start_body and contentLength
-        // if (raw.size() >= req.start_body + req.contentLength) {
-        //     // Body is complete!
-        //     req.body_complete = true;
-        //     req.status = 200;
-        //     return (req.parsed = true);
-        // } else {
-        //     // Body not complete yet, wait for more data
-        //     req.body_complete = false;
-        //     return false;  // Need more data
-        // }
-        if(req.received >= req.contentLength)
-        {
-            // ✅ full body received
-            req.body_complete = true;
-            req.status = 200;
-            return (req.parsed = true);
-        }
-        else
-        {
-            // ❗ partial body
-            req.body_complete = false;
-            return false;
-        }
+        // ✅ Headers parsed successfully - STOP HERE
+        // Body will be handled chunk-by-chunk via setBody()
+        req.status = 200;
+        req.headers_parsed = true;
+        return (req.parsed = true);
     }
+    
     req.status = 200;
     return (req.parsed = true);
 }

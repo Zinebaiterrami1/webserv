@@ -24,6 +24,7 @@ struct HttpRequest
     size_t bytes_len;
     size_t received;
     bool body_complete;
+    bool headers_parsed;
 };
 
 class HttpRequestParser
@@ -43,6 +44,7 @@ class HttpRequestParser
         std::string getVersion() const;
         std::map<std::string, std::string> getHeader() const;
         std::string getBody() const;
+        void setBody(const std::string& bodyChunk);  // Append body chunks
         int getStatus() const;
         // bool isParsed() const;
         std::string getValue(std::string key) const;
