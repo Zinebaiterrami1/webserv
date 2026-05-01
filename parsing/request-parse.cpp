@@ -9,8 +9,6 @@ HttpRequestParser::HttpRequestParser()
     req.headers.clear();
     req.parsed = false;
     req.status = 0;
-    req.body_bytes_received = 0;
-    req.expected_body_size = 0;
     req.headers_parsed = false;
 }
 
@@ -245,12 +243,12 @@ bool HttpRequestParser::parseRequest(std::string& raw)
         req.start_body = EndofHeader + 4;
         req.received = raw.size() - req.start_body;
         
-        // Extract Content-Length for later use
-        std::map<std::string, std::string>::iterator it = req.headers.find("Content-Length");
-        if(it != req.headers.end())
-        {
-            req.contentLength = std::stoul(it->second);
-        }
+        // // Extract Content-Length for later use
+        // std::map<std::string, std::string>::iterator it = req.headers.find("Content-Length");
+        // if(it != req.headers.end())
+        // {
+        //     req.contentLength = std::stoul(it->second);
+        // }
 
         // ✅ Headers parsed successfully - STOP HERE
         // Body will be handled chunk-by-chunk via setBody()

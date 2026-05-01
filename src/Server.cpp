@@ -232,7 +232,7 @@ void Server::handleClient(int fd)
             std::map<std::string, std::string>::iterator it = headers.find("Content-Length");
             if(it != headers.end())
             {
-                conn.content_length = std::stoul(it->second);
+                conn.content_length = atoi(it->second.c_str());
                 std::cout << "Content-Length: " << conn.content_length << "\n";
             }
             
@@ -263,7 +263,7 @@ void Server::handleClient(int fd)
             
             std::string chunk = conn.buffer.substr(conn.body_start, to_read);
             conn.request.setBody(chunk);  // 🔥 Your friend gets the chunk here
-            
+            std::cout << chunk << std::endl;
             conn.received_body += to_read;
             conn.body_start += to_read;
             
