@@ -2,7 +2,7 @@
 #include <sys/stat.h>
 #include <fstream>
 #include <sstream>
-
+#include <dirent.h>
 
 std::string response::getStatusMessage(int code)
 {
@@ -27,26 +27,20 @@ std::string response::buildErrorResponse(int code)
 {
     std::string body;
     std::string path;
-
     std::map<int, std::string>::const_iterator it;
 
     it = serverConfig->error_pages.find(code);
+
     if (it != serverConfig->error_pages.end())
     {
         path = it->second;
-
         std::string fullPath;
 
         if (!path.empty() && path[0] == '.')
             fullPath = path;
         else
-        {
             fullPath = loc.root + "/" + path;
 
-            std::cout << "path location" << fullPath<<std::endl; 
-
-        }
-        
         body = readFile(fullPath);
     }
 
@@ -56,38 +50,26 @@ std::string response::buildErrorResponse(int code)
         oss << "<html><head><title>Error " << code << "</title></head>"
             << "<body><h1>" << code << " - " << getStatusMessage(code)
             << "</h1></body></html>";
-
         body = oss.str();
     }
 
     std::ostringstream sizeStream;
-    sizeStream << body.size();
-
     std::ostringstream codeStream;
+
+    sizeStream << body.size();
     codeStream << code;
 
-    std::string response =
-        "HTTP/1.1 " + codeStream.str() + " " + getStatusMessage(code) + "\r\n"
-        "Content-Type: text/html\r\n"
-        "Content-Length: " + sizeStream.str() + "\r\n"
-        "Connection: close\r\n"
-        "\r\n" + body;
-
-    return response;
+    return "HTTP/1.1 " + codeStream.str() + " " + getStatusMessage(code) + "\r\n"
+           "Content-Type: text/html\r\n"
+           "Content-Length: " + sizeStream.str() + "\r\n"
+           "Connection: close\r\n"
+           "\r\n" + body;
 }
-
-// bool isValideNumber(const std::string &str){
-//     for(size_t i = 0; i < str.size(); i++){
-//         if(!isdigit(str[i]) || str[i] == '-')
-//             return false;
-//     }
-//     return true;
-// }
 
 bool response::isValidPath(const std::string& path)
 {
     struct stat st;
-    return (stat(path.c_str(), &st) != -1);
+    return (stat(path.c_str(), &st) == 0);
 }
 
 bool response::isDirectory(const std::string& path)
@@ -100,31 +82,41 @@ bool response::isDirectory(const std::string& path)
     return S_ISDIR(st.st_mode);
 }
 
+bool response::isReadable(const std::string& path)
+{
+    return (access(path.c_str(), R_OK) == 0);
+}
 
-    
 std::string response::handleDirectory(std::string path)
 {
-    if (path[path.size() - 1] != '/')
+    if (!path.empty() && path[path.size() - 1] != '/')
         path += "/";
 
-    path += serverConfig->index.empty() ? "index.html" : serverConfig->index;
-            std::cout << "path location" << path <<std::endl; 
+    if (!serverConfig->index.empty())
+        return path + serverConfig->index;
 
-
-    return path;
+    return path + "index.html";
 }
 
 std::string response::readFile(const std::string& path)
 {
-    std::ifstream file(path.c_str(), std::ios::binary);
-    if (!file.is_open())
+    std::ifstream file(path.c_str(), std::ios::in | std::ios::binary);
+
+    if (!file)
         return "";
 
-    std::stringstream buffer;
-    buffer << file.rdbuf();
+    char buffer[1024];
+    std::string body;
 
-    return buffer.str();
+    while (file.read(buffer, sizeof(buffer)))
+        body.append(buffer, file.gcount());
+
+    body.append(buffer, file.gcount());
+
+    return body;
 }
+
+
 
 std::string response::getContentType(const std::string& path)
 {
@@ -156,20 +148,33 @@ std::string response::buildResponse(const std::string& body, const std::string& 
            "Content-Length: " + ss.str() + "\r\n"
            "\r\n" + body;
 }
-std::string response::buildFullPath()
+
+std::string response::generateAutoIndex(const std::string& path)
 {
-    std::string path = request.getPath();
+    DIR* dir = opendir(path.c_str());
 
-    if (path.empty())
-        return "";
+    if (!dir)
+        throw 403;
 
-    std::string fullPath = loc.root + path;
+    std::string body = "<html><body><h1>Index of " + path + "</h1>";
 
-    return fullPath;
-}
-bool response::isReadable(const std::string& path)
-{
-    return (access(path.c_str(), R_OK) == 0);
+    struct dirent* entry;
+
+    while ((entry = readdir(dir)) != NULL)
+    {
+        std::string name = entry->d_name;
+
+        if (name == "." || name == "..")
+            continue;
+
+        body += "<a href=\"" + name + "\">" + name + "</a><br>";
+    }
+
+    body += "</body></html>";
+
+    closedir(dir);
+
+    return buildResponse(body, "text/html");
 }
 
 std::string response::handleGet()
@@ -181,42 +186,56 @@ std::string response::handleGet()
         if (request.getMethod() != "GET")
             throw 405;
 
-        std::string ext = getExtension(request.getPath());
+        std::string reqPath = request.getPath();
+        if (reqPath.find(loc.path) == 0 && loc.path != "/")
+            reqPath.erase(0, loc.path.length());
 
-        // CGI GET
-        if (loc.path == ext && !loc.cgi_pass.empty())
-            return executeCGI();
+        if (!reqPath.empty() && reqPath[0] == '/')
+            reqPath.erase(0, 1);
+      
+         std::string root = loc.root;
 
-        // Static file
-        std::string fullPath = buildFullPath();
+        if (!root.empty() && root[root.size() - 1] != '/')
+            root += "/";
+
+        std::string fullPath = root + reqPath;
+
+        std::cout << "-----------------> reqPath " << reqPath << std::endl;
+        std::cout << "-----------------> root " << root << std::endl;
+        std::cout << "-----------------> fullPath " << fullPath << std::endl;
 
         if (!isValidPath(fullPath))
             throw 404;
 
         if (isDirectory(fullPath))
+        {
+            std::string indexPath = handleDirectory(fullPath);
+
+            if (isValidPath(indexPath))
             {
-                fullPath = handleDirectory(fullPath);
-
-                if (!isValidPath(fullPath))
-                    throw 403;
+                fullPath = indexPath;
             }
+            else
+            {
+                if (loc.autoindex)
+                    return generateAutoIndex(fullPath);
 
+                throw 403;
+            }
+        }
+    
         if (!isReadable(fullPath))
-             throw 403;
-
-        
-
-        if (!isValidPath(fullPath))
             throw 403;
 
+        std::string ext = getExtension(reqPath);
+
+        if (!loc.cgi_pass.empty() && ext == loc.path)
+            return executeCGI();
+
         std::string body = readFile(fullPath);
-
-        // if (body.empty())
-            // throw 500;
-
         std::string contentType = getContentType(fullPath);
 
-        return buildResponse(body, contentType);//if have // 2 
+        return buildResponse(body, contentType);
     }
     catch (int code)
     {

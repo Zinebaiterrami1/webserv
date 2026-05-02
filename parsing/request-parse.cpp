@@ -86,6 +86,7 @@ void HttpRequestParser::setBody(const std::string& bodyChunk)
 
 void HttpRequestParser::print()
 {
+    std::cout << "--------------------------------------------\n";
     std::cout << "Method: " << req.method << std::endl;
     std::cout << "Path: " << req.path << std::endl;
     std::cout << "Version: " << req.version << std::endl;
