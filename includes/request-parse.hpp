@@ -51,9 +51,10 @@ class HttpRequestParser
         //Debug
         void print();
 
-        //
+        size_t getFirstBody();
         std::string getPathinfo();
         std::string getQuery();
+        size_t getReceivedBody();
 
         //coocki
         // std::string getCookie() const;

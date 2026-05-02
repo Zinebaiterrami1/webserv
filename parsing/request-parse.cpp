@@ -240,8 +240,8 @@ bool HttpRequestParser::parseRequest(std::string& raw)
 
     if(EndofHeader != std::string::npos) //endofheaderfound \r\n\r\n
     {
-        req.start_body = EndofHeader + 4;
-        req.received = raw.size() - req.start_body;
+        // req.start_body = EndofHeader + 4;
+        // req.received = raw.size() - req.start_body;
         
         // // Extract Content-Length for later use
         // std::map<std::string, std::string>::iterator it = req.headers.find("Content-Length");
