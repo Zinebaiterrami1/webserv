@@ -9,7 +9,6 @@
 #include <map>
 #include <set>
 
-/* ================= UTILS ================= */
 
 static std::string trim(const std::string &s)
 {
@@ -22,7 +21,6 @@ static std::string trim(const std::string &s)
     return s.substr(start, end - start + 1);
 }
 
-/* strict: 1 seul ; autorisé et à la fin */
 static void checkSemicolon(const std::string &line)
 {
     size_t count = 0;
@@ -43,7 +41,6 @@ static void checkSemicolon(const std::string &line)
         throw std::runtime_error("Semicolon must be at end");
 }
 
-/* ================= MAIN PARSE ================= */
 
 ConfigParser::ConfigParser() {}
 
@@ -85,7 +82,6 @@ std::vector<ServerConfig> ConfigParser::parse()
     return _servers;
 }
 
-/* ================= SERVER ================= */
 
 void ConfigParser::parseServerBlock(std::ifstream &file)
 {
@@ -137,15 +133,11 @@ void ConfigParser::parseServerBlock(std::ifstream &file)
 
         if (key == "listen")
         {
-            if (listenSet)
-                throw std::runtime_error("listen duplicated");
-
             int port = std::atoi(value.c_str());
-            if (port <= 0 || port > 65535)
-                throw std::runtime_error("Invalid port");
-
-            server.port = port;
-            listenSet = true;
+        
+            if(port <= 0 || port >= 65535)
+                throw std::runtime_error("invalid port");
+            server.port.push_back(port);
         }
         else if (key == "server_name")
         {

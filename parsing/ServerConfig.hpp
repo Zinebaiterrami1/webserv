@@ -10,7 +10,7 @@
 class ServerConfig
 {
 public:
-    int port;
+    std::vector<int> port;
     std::string server_name;
     std::string index;
     size_t client_max_body_size;
