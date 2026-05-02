@@ -80,9 +80,7 @@
 		{
 			"followingUserId": null,
 			"opacityForNextShape": 1,
-			"stylesForNextShape": {
-				"tldraw:color": "light-green"
-			},
+			"stylesForNextShape": {},
 			"brush": null,
 			"scribbles": [],
 			"cursor": {
@@ -96,8 +94,8 @@
 			"screenBounds": {
 				"x": 0,
 				"y": 0,
-				"w": 746,
-				"h": 934
+				"w": 1182,
+				"h": 566
 			},
 			"insets": [
 				false,

@@ -56,6 +56,7 @@ class Server
         std::map<int, Connection> connections; // Store client connections
         // Socket info
         int _server_fd;
+        std::vector<int> _server_fds;
         int _epoll_fd;
         int _client_fd;
         ServerConfig data; //to get host 127.0.0.1, 

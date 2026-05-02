@@ -41,6 +41,7 @@ void Server::initSockets()
     memset(&_address, 0, sizeof(_address));
     _address.sin_family = AF_INET;
     int listen_port = data.port;
+    while(listen_port.size())
     if (listen_port <= 0)
         listen_port = 8080;
     _address.sin_port = htons(listen_port);
